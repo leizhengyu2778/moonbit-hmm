@@ -1,0 +1,35 @@
+{
+  "title": "Weather-Activity Chain (CategoricalHMM, Multi-Sequence)",
+  "model": {
+    "model_type": "categorical",
+    "startprob": [0.5, 0.3, 0.2],
+    "transmat": [
+      [0.70, 0.20, 0.10],
+      [0.25, 0.50, 0.25],
+      [0.15, 0.25, 0.60]
+    ],
+    "emissionprob": [
+      [0.70, 0.20, 0.10],
+      [0.35, 0.45, 0.20],
+      [0.10, 0.30, 0.60]
+    ],
+    "emissionprob_prior": 1.0,
+    "min_prob": 0.0
+  },
+  "observations": [
+    0, 0, 0, 1, 0, 1, 1, 2, 2, 2, 1, 2, 2, 0, 0,
+    2, 2, 1, 1, 0, 0, 0, 1, 0, 0, 1, 2, 2, 2, 1
+  ],
+  "lengths": [15, 15],
+  "algorithm": "viterbi",
+  "state_labels": ["Sunny", "Cloudy", "Rainy"],
+  "fit_options": {
+    "n_iter": 30,
+    "tol": 0.00001,
+    "params": "ste",
+    "init_params": "",
+    "startprob_prior": 1.0,
+    "transmat_prior": 1.0,
+    "seed": 7
+  }
+}

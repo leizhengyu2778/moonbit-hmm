@@ -1,0 +1,147 @@
+///|
+/// Runnable engineering demonstration of all four HMM families in `moonport/hmm`:
+/// CategoricalHMM (Dishonest Casino), GaussianHMM (3-Regime Market Switching),
+/// PoissonHMM (Server Count Bursts), and GMMHMM (Bimodal Sensor Telemetry).
+fn main {
+  println(
+    "=== MoonBit HMM (moonport/hmm) — Pure MoonBit 1.0 Port of hmmlearn ===",
+  )
+
+  // 1. Classic Occasionally Dishonest Casino (CategoricalHMM)
+  let (casino, casino_obs, casino_truth) = @hmm.benchmark_casino(n_samples=160)
+  let casino_tpl = @hmm.CategoricalHMM::uniform(2, 6, min_prob=1.0e-6).unwrap()
+  let (casino_fit, casino_hist) = casino_tpl
+    .fit(
+      casino_obs,
+      options=@hmm.FitOptions::default(
+        n_iter=60,
+        tol=1.0e-6,
+        params="ste",
+        init_params="ste",
+        seed=42UL,
+      ),
+    )
+    .unwrap()
+  let casino_dec = casino.decode(casino_obs).unwrap()
+  let mut casino_acc = 0
+  for i in 0..<casino_obs.length() {
+    if casino_dec.states[i] == casino_truth[i] {
+      casino_acc += 1
+    }
+  }
+  let casino_cert = casino_fit.audit(casino_obs, history=casino_hist).unwrap()
+  println(
+    "[1] CategoricalHMM (Casino, T=160): viterbi_acc=" +
+    casino_acc.to_string() +
+    "/160, EM_iters=" +
+    casino_hist.iterations.to_string() +
+    ", LL=" +
+    casino_cert.log_likelihood.to_string() +
+    ", certified=" +
+    casino_cert.certified.to_string(),
+  )
+
+  // 2. Multi-Regime Financial Switching (GaussianHMM, Full Covariance)
+  let (mkt, mkt_obs, mkt_truth) = @hmm.benchmark_market_regimes(n_samples=180)
+  let mkt_tpl = @hmm.GaussianHMM::uniform(3, 2, covariance_type=@hmm.Full).unwrap()
+  let (mkt_fit, mkt_hist) = mkt_tpl
+    .fit(
+      mkt_obs,
+      options=@hmm.FitOptions::default(
+        n_iter=60,
+        tol=1.0e-5,
+        params="stmc",
+        init_params="stmc",
+        seed=77UL,
+      ),
+    )
+    .unwrap()
+  let mkt_dec = mkt.decode(mkt_obs).unwrap()
+  let mut mkt_acc = 0
+  for i in 0..<mkt_obs.length() {
+    if mkt_dec.states[i] == mkt_truth[i] {
+      mkt_acc += 1
+    }
+  }
+  let mkt_cert = mkt_fit.audit(mkt_obs, history=mkt_hist).unwrap()
+  println(
+    "[2] GaussianHMM Full (Market Regimes, T=180, D=2): viterbi_acc=" +
+    mkt_acc.to_string() +
+    "/180, EM_iters=" +
+    mkt_hist.iterations.to_string() +
+    ", LL=" +
+    mkt_cert.log_likelihood.to_string() +
+    ", spd_ok=" +
+    mkt_cert.covariance_spd_ok.to_string() +
+    ", certified=" +
+    mkt_cert.certified.to_string(),
+  )
+
+  // 3. Server Traffic & Error Count Bursts (PoissonHMM)
+  let (poi, poi_obs, poi_truth) = @hmm.benchmark_sensor_counts(n_samples=150)
+  let poi_tpl = @hmm.PoissonHMM::uniform(3, 2).unwrap()
+  let (poi_fit, poi_hist) = poi_tpl
+    .fit(
+      poi_obs,
+      options=@hmm.FitOptions::default(
+        n_iter=60,
+        tol=1.0e-5,
+        params="stl",
+        init_params="stl",
+        seed=99UL,
+      ),
+    )
+    .unwrap()
+  let poi_dec = poi.decode(poi_obs).unwrap()
+  let mut poi_acc = 0
+  for i in 0..<poi_obs.length() {
+    if poi_dec.states[i] == poi_truth[i] {
+      poi_acc += 1
+    }
+  }
+  let poi_cert = poi_fit.audit(poi_obs, history=poi_hist).unwrap()
+  println(
+    "[3] PoissonHMM (Server Counts, T=150, D=2): viterbi_acc=" +
+    poi_acc.to_string() +
+    "/150, EM_iters=" +
+    poi_hist.iterations.to_string() +
+    ", LL=" +
+    poi_cert.log_likelihood.to_string() +
+    ", certified=" +
+    poi_cert.certified.to_string(),
+  )
+
+  // 4. Bimodal Sensor Telemetry (GMMHMM, Full Covariance, M=2)
+  let (gmm, gmm_obs, gmm_truth) = @hmm.benchmark_bimodal_gmm(n_samples=160)
+  let gmm_tpl = @hmm.GMMHMM::uniform(2, 2, 2, covariance_type=@hmm.Full).unwrap()
+  let (gmm_fit, gmm_hist) = gmm_tpl
+    .fit(
+      gmm_obs,
+      options=@hmm.FitOptions::default(
+        n_iter=40,
+        tol=1.0e-5,
+        params="stmcw",
+        init_params="stmcw",
+        seed=123UL,
+      ),
+    )
+    .unwrap()
+  let gmm_dec = gmm.decode(gmm_obs).unwrap()
+  let mut gmm_acc = 0
+  for i in 0..<gmm_obs.length() {
+    if gmm_dec.states[i] == gmm_truth[i] {
+      gmm_acc += 1
+    }
+  }
+  let gmm_cert = gmm_fit.audit(gmm_obs, history=gmm_hist).unwrap()
+  println(
+    "[4] GMMHMM Full (Bimodal Telemetry, T=160, M=2, D=2): viterbi_acc=" +
+    gmm_acc.to_string() +
+    "/160, EM_iters=" +
+    gmm_hist.iterations.to_string() +
+    ", LL=" +
+    gmm_cert.log_likelihood.to_string() +
+    ", certified=" +
+    gmm_cert.certified.to_string(),
+  )
+}

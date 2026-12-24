@@ -1,0 +1,5 @@
+import {
+  "moonport/hmm",
+}
+
+pkgtype(kind: "executable")
