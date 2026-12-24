@@ -1,4 +1,4 @@
 import {
-  "moonbitlang/core/json",
+  "moonbitlang/core/double",
   "moonbitlang/core/math",
 }
