@@ -1,0 +1,394 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonport/hmm"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn backward_log(Array[Array[Double]], Array[Array[Double]]) -> Result[Array[Array[Double]], HmmError]
+
+pub fn backward_total_logprob(Array[Double], Array[Array[Double]], Array[Array[Double]]) -> Double
+
+pub fn benchmark_bimodal_gmm(n_samples? : Int32, seed? : UInt64) -> (GMMHMM, Array[Array[Double]], Array[Int32])
+
+pub fn benchmark_casino(n_samples? : Int32, seed? : UInt64) -> (CategoricalHMM, Array[Int32], Array[Int32])
+
+pub fn benchmark_market_regimes(n_samples? : Int32, seed? : UInt64) -> (GaussianHMM, Array[Array[Double]], Array[Int32])
+
+pub fn benchmark_sensor_counts(n_samples? : Int32, seed? : UInt64) -> (PoissonHMM, Array[Array[Int32]], Array[Int32])
+
+pub fn benchmark_weather(n_samples? : Int32, seed? : UInt64) -> (CategoricalHMM, Array[Int32], Array[Int32])
+
+pub fn build_audit_certificate(String, Int32, Int32, Array[Double], Array[Array[Double]], Array[Array[Array[Double]]], Double, Bool, Int32, FitHistory?) -> Result[HmmAuditCertificate, HmmError]
+
+pub fn check_em_trace_monotonicity(Array[Double]) -> (Bool, Double)
+
+pub fn cholesky_lower(Array[Array[Double]]) -> Result[Array[Array[Double]], HmmError]
+
+pub fn compute_posteriors_log(Array[Array[Double]], Array[Array[Double]]) -> Array[Array[Double]]
+
+pub fn compute_stationary_distribution(Array[Array[Double]]) -> Result[Array[Double], HmmError]
+
+pub fn compute_xi_sum_log(Array[Array[Double]], Array[Array[Double]], Array[Array[Double]], Array[Array[Double]], Array[Array[Double]]) -> (Array[Array[Double]], Double)
+
+pub fn empirical_covariance(Array[Array[Double]], Double) -> Array[Array[Double]]
+
+pub fn forward_log(Array[Double], Array[Array[Double]], Array[Array[Double]]) -> Result[ForwardResult, HmmError]
+
+pub fn has_param(String, String) -> Bool
+
+pub fn init_start_and_trans(Array[Double], Array[Array[Double]], String, Rng) -> (Array[Double], Array[Array[Double]])
+
+pub fn is_finite(Double) -> Bool
+
+pub fn kmeans_pp(Array[Array[Double]], Int32, Rng, max_iter? : Int32) -> Array[Array[Double]]
+
+pub fn lgamma(Double) -> Double
+
+pub fn load_benchmark(String) -> Result[HmmWorkload, HmmError]
+
+pub fn log_factorial(Int32) -> Double
+
+pub fn log_mvn_density_diag(Array[Array[Double]], Array[Array[Double]], Array[Array[Double]]) -> Result[Array[Array[Double]], HmmError]
+
+pub fn log_mvn_density_full(Array[Array[Double]], Array[Array[Double]], Array[Array[Array[Double]]], min_covar? : Double) -> Result[Array[Array[Double]], HmmError]
+
+pub fn log_mvn_density_spherical(Array[Array[Double]], Array[Array[Double]], Array[Double]) -> Result[Array[Array[Double]], HmmError]
+
+pub fn log_mvn_density_tied(Array[Array[Double]], Array[Array[Double]], Array[Array[Double]], min_covar? : Double) -> Result[Array[Array[Double]], HmmError]
+
+pub fn log_mvn_single_from_chol(Array[Double], Array[Double], Array[Array[Double]], Double) -> Double
+
+pub fn log_normalize(Array[Double]) -> Array[Double]
+
+pub fn log_normalize_inplace(Array[Double]) -> Double
+
+pub fn logaddexp(Double, Double) -> Double
+
+pub fn logsumexp(Array[Double]) -> Double
+
+pub fn map_decode(Array[Array[Double]]) -> DecodeResult
+
+pub fn mstep_start_and_trans(Array[Double], Array[Array[Double]], Array[Double], Array[Array[Double]], FitOptions, min_prob? : Double) -> (Array[Double], Array[Array[Double]])
+
+pub fn normalize_inplace(Array[Double]) -> Bool
+
+pub fn random_simplex(Int32, Rng) -> Array[Double]
+
+pub fn render_hmm_svg(String, Array[Double], Array[Array[Double]], Array[Double], Array[Int32], state_labels? : Array[String], fit_history? : FitHistory, audit? : HmmAuditCertificate, width? : Int32, height? : Int32) -> String
+
+pub fn render_workload_svg(HmmWorkload, Array[Int32], fit_history? : FitHistory, audit? : HmmAuditCertificate) -> String
+
+pub fn safe_log(Double) -> Double
+
+pub fn solve_lower_triangular(Array[Array[Double]], Array[Double]) -> Array[Double]
+
+pub fn solve_upper_triangular_transpose(Array[Array[Double]], Array[Double]) -> Array[Double]
+
+pub fn spd_logdet_and_inv(Array[Array[Double]]) -> Result[(Double, Array[Array[Double]]), HmmError]
+
+pub fn split_lengths(Int32, Array[Int32]?) -> Result[Array[(Int32, Int32)], HmmError]
+
+pub fn validate_fit_options(FitOptions) -> Result[Unit, HmmError]
+
+pub fn validate_row_stochastic(Array[Array[Double]], Int32, Int32, String, tol? : Double) -> Result[Double, HmmError]
+
+pub fn validate_simplex(Array[Double], Int32, String, tol? : Double) -> Result[Double, HmmError]
+
+pub fn viterbi_log(Array[Double], Array[Array[Double]], Array[Array[Double]]) -> Result[DecodeResult, HmmError]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct CategoricalHMM {
+  n_components : Int32
+  n_features : Int32
+  startprob : Array[Double]
+  transmat : Array[Array[Double]]
+  emissionprob : Array[Array[Double]]
+  emissionprob_prior : Double
+  min_prob : Double
+}
+pub fn CategoricalHMM::aic(Self, Array[Int32], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn CategoricalHMM::audit(Self, Array[Int32], lengths? : Array[Int32], history? : FitHistory) -> Result[HmmAuditCertificate, HmmError]
+pub fn CategoricalHMM::bic(Self, Array[Int32], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn CategoricalHMM::compute_log_likelihood(Self, Array[Int32]) -> Result[Array[Array[Double]], HmmError]
+pub fn CategoricalHMM::decode(Self, Array[Int32], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[DecodeResult, HmmError]
+pub fn CategoricalHMM::fit(Self, Array[Int32], lengths? : Array[Int32], options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
+pub fn CategoricalHMM::from_json_string(String) -> Result[Self, HmmError]
+pub fn CategoricalHMM::from_json_value(@json.Json) -> Result[Self, HmmError]
+pub fn CategoricalHMM::n_free_params(Self) -> Int32
+pub fn CategoricalHMM::new(Array[Double], Array[Array[Double]], Array[Array[Double]], emissionprob_prior? : Double, min_prob? : Double) -> Result[Self, HmmError]
+pub fn CategoricalHMM::predict(Self, Array[Int32], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[Array[Int32], HmmError]
+pub fn CategoricalHMM::predict_proba(Self, Array[Int32], lengths? : Array[Int32]) -> Result[Array[Array[Double]], HmmError]
+pub fn CategoricalHMM::sample(Self, Int32, seed? : UInt64, initial_state? : Int32) -> Result[(Array[Int32], Array[Int32]), HmmError]
+pub fn CategoricalHMM::score(Self, Array[Int32], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn CategoricalHMM::score_samples(Self, Array[Int32], lengths? : Array[Int32]) -> Result[ScoreSamplesResult, HmmError]
+pub fn CategoricalHMM::stationary_distribution(Self) -> Result[Array[Double], HmmError]
+pub fn CategoricalHMM::to_json_string(Self) -> String
+pub fn CategoricalHMM::to_json_value(Self) -> @json.Json
+pub fn CategoricalHMM::uniform(Int32, Int32, emissionprob_prior? : Double, min_prob? : Double) -> Result[Self, HmmError]
+pub fn CategoricalHMM::validate(Self) -> Result[Unit, HmmError]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum CovarianceType {
+  Spherical
+  Diag
+  Full
+  Tied
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum DecodeAlgorithm {
+  Viterbi
+  Map
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct DecodeResult {
+  log_prob : Double
+  states : Array[Int32]
+  algorithm : DecodeAlgorithm
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct FitHistory {
+  log_likelihoods : Array[Double]
+  iterations : Int32
+  converged : Bool
+  monotone : Bool
+  max_drop : Double
+  final_log_prob : Double
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct FitOptions {
+  n_iter : Int32
+  tol : Double
+  params : String
+  init_params : String
+  startprob_prior : Double
+  transmat_prior : Double
+  seed : UInt64
+}
+pub fn FitOptions::default(n_iter? : Int32, tol? : Double, params? : String, init_params? : String, startprob_prior? : Double, transmat_prior? : Double, seed? : UInt64) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ForwardResult {
+  log_prob : Double
+  fwd_lattice : Array[Array[Double]]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct GMMHMM {
+  n_components : Int32
+  n_mix : Int32
+  n_features : Int32
+  covariance_type : CovarianceType
+  startprob : Array[Double]
+  transmat : Array[Array[Double]]
+  weights : Array[Array[Double]]
+  means : Array[Array[Array[Double]]]
+  covars : GmmCovars
+  min_covar : Double
+  weights_prior : Double
+}
+pub fn GMMHMM::aic(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn GMMHMM::audit(Self, Array[Array[Double]], lengths? : Array[Int32], history? : FitHistory) -> Result[HmmAuditCertificate, HmmError]
+pub fn GMMHMM::bic(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn GMMHMM::compute_log_likelihood(Self, Array[Array[Double]]) -> Result[Array[Array[Double]], HmmError]
+pub fn GMMHMM::decode(Self, Array[Array[Double]], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[DecodeResult, HmmError]
+pub fn GMMHMM::fit(Self, Array[Array[Double]], lengths? : Array[Int32], options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
+pub fn GMMHMM::from_json_string(String) -> Result[Self, HmmError]
+pub fn GMMHMM::from_json_value(@json.Json) -> Result[Self, HmmError]
+pub fn GMMHMM::n_free_params(Self) -> Int32
+pub fn GMMHMM::new(Array[Double], Array[Array[Double]], Array[Array[Double]], Array[Array[Array[Double]]], GmmCovars, min_covar? : Double, weights_prior? : Double) -> Result[Self, HmmError]
+pub fn GMMHMM::predict(Self, Array[Array[Double]], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[Array[Int32], HmmError]
+pub fn GMMHMM::predict_proba(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Array[Array[Double]], HmmError]
+pub fn GMMHMM::sample(Self, Int32, seed? : UInt64, initial_state? : Int32) -> Result[(Array[Array[Double]], Array[Int32]), HmmError]
+pub fn GMMHMM::score(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn GMMHMM::score_samples(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[ScoreSamplesResult, HmmError]
+pub fn GMMHMM::stationary_distribution(Self) -> Result[Array[Double], HmmError]
+pub fn GMMHMM::to_json_string(Self) -> String
+pub fn GMMHMM::to_json_value(Self) -> @json.Json
+pub fn GMMHMM::uniform(Int32, Int32, Int32, covariance_type? : CovarianceType, min_covar? : Double, weights_prior? : Double) -> Result[Self, HmmError]
+pub fn GMMHMM::validate(Self) -> Result[Unit, HmmError]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum GaussianCovars {
+  SphericalCov(Array[Double])
+  DiagCov(Array[Array[Double]])
+  FullCov(Array[Array[Array[Double]]])
+  TiedCov(Array[Array[Double]])
+}
+pub fn GaussianCovars::cov_type(Self) -> CovarianceType
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct GaussianHMM {
+  n_components : Int32
+  n_features : Int32
+  covariance_type : CovarianceType
+  startprob : Array[Double]
+  transmat : Array[Array[Double]]
+  means : Array[Array[Double]]
+  covars : GaussianCovars
+  min_covar : Double
+  means_prior : Double
+  means_weight : Double
+  covars_prior : Double
+  covars_weight : Double
+}
+pub fn GaussianHMM::aic(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn GaussianHMM::audit(Self, Array[Array[Double]], lengths? : Array[Int32], history? : FitHistory) -> Result[HmmAuditCertificate, HmmError]
+pub fn GaussianHMM::bic(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn GaussianHMM::compute_log_likelihood(Self, Array[Array[Double]]) -> Result[Array[Array[Double]], HmmError]
+pub fn GaussianHMM::decode(Self, Array[Array[Double]], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[DecodeResult, HmmError]
+pub fn GaussianHMM::fit(Self, Array[Array[Double]], lengths? : Array[Int32], options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
+pub fn GaussianHMM::from_json_string(String) -> Result[Self, HmmError]
+pub fn GaussianHMM::from_json_value(@json.Json) -> Result[Self, HmmError]
+pub fn GaussianHMM::full_covars(Self) -> Array[Array[Array[Double]]]
+pub fn GaussianHMM::n_free_params(Self) -> Int32
+pub fn GaussianHMM::new(Array[Double], Array[Array[Double]], Array[Array[Double]], GaussianCovars, min_covar? : Double, means_prior? : Double, means_weight? : Double, covars_prior? : Double, covars_weight? : Double) -> Result[Self, HmmError]
+pub fn GaussianHMM::predict(Self, Array[Array[Double]], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[Array[Int32], HmmError]
+pub fn GaussianHMM::predict_proba(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Array[Array[Double]], HmmError]
+pub fn GaussianHMM::sample(Self, Int32, seed? : UInt64, initial_state? : Int32) -> Result[(Array[Array[Double]], Array[Int32]), HmmError]
+pub fn GaussianHMM::score(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn GaussianHMM::score_samples(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[ScoreSamplesResult, HmmError]
+pub fn GaussianHMM::stationary_distribution(Self) -> Result[Array[Double], HmmError]
+pub fn GaussianHMM::to_json_string(Self) -> String
+pub fn GaussianHMM::to_json_value(Self) -> @json.Json
+pub fn GaussianHMM::uniform(Int32, Int32, covariance_type? : CovarianceType, min_covar? : Double) -> Result[Self, HmmError]
+pub fn GaussianHMM::validate(Self) -> Result[Unit, HmmError]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum GmmCovars {
+  GmmSphericalCov(Array[Array[Double]])
+  GmmDiagCov(Array[Array[Array[Double]]])
+  GmmFullCov(Array[Array[Array[Array[Double]]]])
+  GmmTiedCov(Array[Array[Array[Double]]])
+}
+pub fn GmmCovars::cov_type(Self) -> CovarianceType
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct HmmAuditCertificate {
+  model_kind : String
+  n_components : Int32
+  n_features : Int32
+  n_samples : Int32
+  n_sequences : Int32
+  startprob_sum_error : Double
+  max_transmat_row_error : Double
+  max_emission_norm_error : Double
+  covariance_spd_ok : Bool
+  max_posterior_sum_error : Double
+  max_xi_marginal_error : Double
+  forward_backward_logprob_error : Double
+  em_monotone : Bool
+  em_max_drop : Double
+  log_likelihood : Double
+  aic : Double
+  bic : Double
+  certified : Bool
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum HmmError {
+  InvalidDimension(String)
+  InvalidProbability(String)
+  InvalidCovariance(String)
+  InvalidObservation(String)
+  InvalidLengths(String)
+  InvalidParameter(String)
+  NumericalError(String)
+  JsonParseError(String)
+  JsonSchemaError(String)
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum HmmModel {
+  Categorical(CategoricalHMM)
+  Gaussian(GaussianHMM)
+  Poisson(PoissonHMM)
+  Gmm(GMMHMM)
+}
+pub fn HmmModel::from_json_value(@json.Json) -> Result[Self, HmmError]
+pub fn HmmModel::to_json_value(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum HmmObservations {
+  CategoricalObs(Array[Int32])
+  ContinuousObs(Array[Array[Double]])
+  CountObs(Array[Array[Int32]])
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct HmmWorkload {
+  title : String
+  model : HmmModel
+  observations : HmmObservations
+  lengths : Array[Int32]?
+  algorithm : DecodeAlgorithm
+  state_labels : Array[String]
+  fit_options : FitOptions
+}
+pub fn HmmWorkload::from_json_string(String) -> Result[Self, HmmError]
+pub fn HmmWorkload::to_json_string(Self) -> String
+pub fn HmmWorkload::to_json_value(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PoissonHMM {
+  n_components : Int32
+  n_features : Int32
+  startprob : Array[Double]
+  transmat : Array[Array[Double]]
+  lambdas : Array[Array[Double]]
+  lambdas_prior : Double
+  lambdas_weight : Double
+  min_lambda : Double
+}
+pub fn PoissonHMM::aic(Self, Array[Array[Int32]], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn PoissonHMM::audit(Self, Array[Array[Int32]], lengths? : Array[Int32], history? : FitHistory) -> Result[HmmAuditCertificate, HmmError]
+pub fn PoissonHMM::bic(Self, Array[Array[Int32]], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn PoissonHMM::compute_log_likelihood(Self, Array[Array[Int32]]) -> Result[Array[Array[Double]], HmmError]
+pub fn PoissonHMM::decode(Self, Array[Array[Int32]], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[DecodeResult, HmmError]
+pub fn PoissonHMM::fit(Self, Array[Array[Int32]], lengths? : Array[Int32], options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
+pub fn PoissonHMM::from_json_string(String) -> Result[Self, HmmError]
+pub fn PoissonHMM::from_json_value(@json.Json) -> Result[Self, HmmError]
+pub fn PoissonHMM::n_free_params(Self) -> Int32
+pub fn PoissonHMM::new(Array[Double], Array[Array[Double]], Array[Array[Double]], lambdas_prior? : Double, lambdas_weight? : Double, min_lambda? : Double) -> Result[Self, HmmError]
+pub fn PoissonHMM::predict(Self, Array[Array[Int32]], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[Array[Int32], HmmError]
+pub fn PoissonHMM::predict_proba(Self, Array[Array[Int32]], lengths? : Array[Int32]) -> Result[Array[Array[Double]], HmmError]
+pub fn PoissonHMM::sample(Self, Int32, seed? : UInt64, initial_state? : Int32) -> Result[(Array[Array[Int32]], Array[Int32]), HmmError]
+pub fn PoissonHMM::score(Self, Array[Array[Int32]], lengths? : Array[Int32]) -> Result[Double, HmmError]
+pub fn PoissonHMM::score_samples(Self, Array[Array[Int32]], lengths? : Array[Int32]) -> Result[ScoreSamplesResult, HmmError]
+pub fn PoissonHMM::stationary_distribution(Self) -> Result[Array[Double], HmmError]
+pub fn PoissonHMM::to_json_string(Self) -> String
+pub fn PoissonHMM::to_json_value(Self) -> @json.Json
+pub fn PoissonHMM::uniform(Int32, Int32, lambdas_prior? : Double, lambdas_weight? : Double, min_lambda? : Double) -> Result[Self, HmmError]
+pub fn PoissonHMM::validate(Self) -> Result[Unit, HmmError]
+
+pub struct Rng {
+  mut state : UInt64
+  mut has_spare_normal : Bool
+  mut spare_normal : Double
+}
+pub fn Rng::new(UInt64) -> Self
+pub fn Rng::next_normal(Self) -> Double
+pub fn Rng::next_u64(Self) -> UInt64
+pub fn Rng::next_uniform(Self) -> Double
+pub fn Rng::sample_categorical(Self, Array[Double]) -> Int32
+pub fn Rng::sample_mvn(Self, Array[Double], Array[Array[Double]]) -> Array[Double]
+pub fn Rng::sample_poisson(Self, Double) -> Int32
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ScoreSamplesResult {
+  log_prob : Double
+  posteriors : Array[Array[Double]]
+}
+
+// Type aliases
+
+// Traits
