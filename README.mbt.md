@@ -1,0 +1,136 @@
+# MoonBit HMM Executable Public API Guide (`README.mbt.md`)
+
+All code examples below are executable MoonBit documentation tests (`mbt check`) compiled and run automatically by `moon test` across JavaScript (`js`), WebAssembly GC (`wasm-gc`), and Native (`native`).
+
+## 1. CategoricalHMM: Dishonest Casino Inference, Baum-Welch EM, JSON Round-Trip & Audit
+
+```mbt check
+///|
+test "readme categorical hmm casino fit, decode, json round-trip, and audit" {
+  let (casino, obs, _) = @hmm.benchmark_casino(n_samples=100, seed=42UL)
+  let ll = casino.score(obs).unwrap()
+  let vit = casino.decode(obs, algorithm=@hmm.Viterbi).unwrap()
+  assert_eq(vit.states.length(), 100)
+  assert_true(vit.log_prob <= ll + 1.0e-12)
+
+  // Lossless JSON serialization round-trip with strict schema validation
+  let rt = @hmm.CategoricalHMM::from_json_string(casino.to_json_string()).unwrap()
+  assert_true((rt.score(obs).unwrap() - ll).abs() < 1.0e-12)
+
+  // Baum-Welch EM fit + independent probability-conservation certificate
+  let tpl = @hmm.CategoricalHMM::uniform(2, 6, min_prob=1.0e-6).unwrap()
+  let (fitted, hist) = tpl
+    .fit(
+      obs,
+      options=@hmm.FitOptions::default(
+        n_iter=40,
+        tol=1.0e-5,
+        params="ste",
+        init_params="ste",
+        seed=42UL,
+      ),
+    )
+    .unwrap()
+  assert_true(hist.monotone)
+  let cert = fitted.audit(obs, history=hist).unwrap()
+  assert_true(cert.certified)
+  assert_true(cert.forward_backward_logprob_error < 1.0e-10)
+}
+```
+
+## 2. GaussianHMM: Multi-Regime Financial Switching Across Full, Diag, Spherical & Tied Covariances
+
+```mbt check
+///|
+test "readme gaussian hmm multi-regime switching and spd audit" {
+  let (_, obs, _) = @hmm.benchmark_market_regimes(n_samples=120, seed=2026UL)
+  let tpl = @hmm.GaussianHMM::uniform(3, 2, covariance_type=@hmm.Full).unwrap()
+  let (fitted, hist) = tpl
+    .fit(
+      obs,
+      options=@hmm.FitOptions::default(
+        n_iter=40,
+        tol=1.0e-5,
+        params="stmc",
+        init_params="stmc",
+        seed=77UL,
+      ),
+    )
+    .unwrap()
+  assert_true(hist.monotone)
+  let cert = fitted.audit(obs, history=hist).unwrap()
+  assert_true(cert.certified && cert.covariance_spd_ok)
+  assert_true(cert.max_xi_marginal_error < 1.0e-10)
+}
+```
+
+## 3. PoissonHMM: Multivariate Event-Count Bursts & Model Selection (AIC / BIC)
+
+```mbt check
+///|
+test "readme poisson hmm count bursts, em recovery, and aic/bic" {
+  let (truth, obs, _) = @hmm.benchmark_sensor_counts(n_samples=100, seed=99UL)
+  let aic = truth.aic(obs).unwrap()
+  let bic = truth.bic(obs).unwrap()
+  assert_true(bic > aic)
+
+  let tpl = @hmm.PoissonHMM::uniform(3, 2).unwrap()
+  let (fitted, hist) = tpl
+    .fit(
+      obs,
+      options=@hmm.FitOptions::default(
+        n_iter=40,
+        tol=1.0e-5,
+        params="stl",
+        init_params="stl",
+        seed=99UL,
+      ),
+    )
+    .unwrap()
+  assert_true(hist.monotone)
+  assert_true(fitted.audit(obs, history=hist).unwrap().certified)
+}
+```
+
+## 4. GMMHMM & Offline 3-Panel SVG Dashboard Visualization
+
+```mbt check
+///|
+test "readme gmm hmm bimodal switching and offline svg dashboard" {
+  let (_, obs, _) = @hmm.benchmark_bimodal_gmm(n_samples=100, seed=314UL)
+  let tpl = @hmm.GMMHMM::uniform(2, 2, 2, covariance_type=@hmm.Full).unwrap()
+  let (fitted, hist) = tpl
+    .fit(
+      obs,
+      options=@hmm.FitOptions::default(
+        n_iter=30,
+        tol=1.0e-5,
+        params="stmcw",
+        init_params="stmcw",
+        seed=123UL,
+      ),
+    )
+    .unwrap()
+  let dec = fitted.decode(obs).unwrap()
+  let cert = fitted.audit(obs, history=hist).unwrap()
+  assert_true(cert.certified)
+
+  let wl : @hmm.HmmWorkload = {
+    title: "Bimodal Telemetry Switching (GMMHMM)",
+    model: @hmm.Gmm(fitted),
+    observations: @hmm.ContinuousObs(obs),
+    lengths: None,
+    algorithm: @hmm.Viterbi,
+    state_labels: ["Regime A", "Regime B"],
+    fit_options: @hmm.FitOptions::default(params="stmcw"),
+  }
+  let svg = @hmm.render_workload_svg(
+    wl,
+    dec.states,
+    fit_history=hist,
+    audit=cert,
+  )
+  assert_true(svg.has_prefix("<svg "))
+  assert_true(svg.contains("AUDIT CERTIFIED"))
+}
+```
