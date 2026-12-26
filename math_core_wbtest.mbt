@@ -213,3 +213,25 @@ test "wb rng determinism and poisson sampling moments (small & large lambda)" {
   }
   assert_near(sum2 / 4000.0, 50.0, 0.5)
 }
+
+///|
+test "wb ensure_spd_matrix recovers indefinite, singular, and extreme-jitter fallback matrices" {
+  // 1. Rank-1 singular covariance (collinear features)
+  let singular = [[1.0, 1.0], [1.0, 1.0]]
+  let rec1 = ensure_spd_matrix(singular, 1.0e-3)
+  assert_true(cholesky_lower(rec1) is Ok(_))
+
+  // 2. Asymmetric indefinite matrix (off-diagonal dominates diagonal)
+  let indef = [[1.0, 5.0], [4.9999999, 1.0]]
+  let rec2 = ensure_spd_matrix(indef, 1.0e-3)
+  assert_true(cholesky_lower(rec2) is Ok(_))
+
+  // 3. Extreme indefinite matrix that exhausts all 12 escalating jitter steps
+  //    and exercises the guaranteed diagonal SPD fallback cleanly
+  let extreme = [[-1.0e9, 1.0e15], [1.0e15, -1.0e9]]
+  let rec3 = ensure_spd_matrix(extreme, 1.0e-3)
+  assert_true(cholesky_lower(rec3) is Ok(_))
+  assert_eq(rec3[0][1], 0.0)
+  assert_eq(rec3[1][0], 0.0)
+  assert_true(rec3[0][0] >= 1.0e-3 && rec3[1][1] >= 1.0e-3)
+}

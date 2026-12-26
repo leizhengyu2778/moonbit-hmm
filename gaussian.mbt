@@ -59,9 +59,10 @@ fn ensure_spd_matrix(
     }
   }
   if !needs_floor {
-    match cholesky_lower(out) {
-      Ok(_) => return out
-      Err(_) => ()
+    // Fast path: return unchanged only when Cholesky confirms strict SPD;
+    // otherwise fall through into escalating diagonal jitter regularization.
+    if cholesky_lower(out) is Ok(_) {
+      return out
     }
   }
   let mut jitter = min_covar.max(1.0e-7)
@@ -70,12 +71,12 @@ fn ensure_spd_matrix(
     for i in 0..<d {
       cand[i][i] = cand[i][i].max(0.0) + jitter
     }
-    match cholesky_lower(cand) {
-      Ok(_) => return cand
-      Err(_) => jitter *= 10.0
+    if cholesky_lower(cand) is Ok(_) {
+      return cand
     }
+    jitter *= 10.0
   }
-  // Last-resort diagonal SPD fallback
+  // Guaranteed strictly positive-definite diagonal fallback if max jitter fails.
   Array::makei(d, fn(i) {
     Array::makei(d, fn(j) {
       if i == j {

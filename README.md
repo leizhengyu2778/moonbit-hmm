@@ -149,9 +149,9 @@ python3 tools/check-moonc-version.py       # Enforce moonc >= 1.0.0-rc1
 moon fmt --check                           # Formatting check
 moon info --target wasm-gc                 # Public API .mbti check
 moon check --target all --deny-warn        # Typecheck all targets
-moon test --target js --deny-warn          # 33 tests (incl. README.mbt.md mbt check)
-moon test --target wasm-gc --deny-warn     # 33 tests on Wasm-GC
-moon test --target native --deny-warn      # 33 tests on Native
+moon test --target js --deny-warn          # 41 tests (incl. README.mbt.md mbt check)
+moon test --target wasm-gc --deny-warn     # 41 tests on Wasm-GC
+moon test --target native --deny-warn      # 41 tests on Native
 moon build --target js --release --deny-warn
 moon build --target wasm-gc --release --deny-warn
 moon build --target native --release --deny-warn

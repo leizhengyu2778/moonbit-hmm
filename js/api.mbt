@@ -126,6 +126,28 @@ pub fn validate_workload_json(workload_text : String) -> String {
 }
 
 ///|
+fn score_envelope(
+  ss : @hmm.ScoreSamplesResult,
+  aic_res : Result[Double, @hmm.HmmError],
+  bic_res : Result[Double, @hmm.HmmError],
+  pi_res : Result[Array[Double], @hmm.HmmError],
+) -> Json {
+  match (aic_res, bic_res, pi_res) {
+    (Ok(aic), Ok(bic), Ok(pi)) =>
+      {
+        "ok": ToJson::to_json(true),
+        "schema": ToJson::to_json(SCHEMA_V1),
+        "log_prob": ToJson::to_json(ss.log_prob),
+        "posteriors": ToJson::to_json(ss.posteriors),
+        "aic": ToJson::to_json(aic),
+        "bic": ToJson::to_json(bic),
+        "stationary_distribution": ToJson::to_json(pi),
+      }
+    (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => error_envelope(e)
+  }
+}
+
+///|
 /// Score a workload: returns log-likelihood, state posteriors, AIC, BIC, and stationary distribution.
 #export_name("score_workload_json")
 pub fn score_workload_json(workload_text : String) -> String {
@@ -138,65 +160,45 @@ pub fn score_workload_json(workload_text : String) -> String {
           match m.score_samples(obs, lengths?=wl.lengths) {
             Err(e) => error_envelope(e)
             Ok(ss) =>
-              {
-                "ok": ToJson::to_json(true),
-                "schema": ToJson::to_json(SCHEMA_V1),
-                "log_prob": ToJson::to_json(ss.log_prob),
-                "posteriors": ToJson::to_json(ss.posteriors),
-                "aic": ToJson::to_json(m.aic(obs, lengths?=wl.lengths).unwrap()),
-                "bic": ToJson::to_json(m.bic(obs, lengths?=wl.lengths).unwrap()),
-                "stationary_distribution": ToJson::to_json(
-                  m.stationary_distribution().unwrap(),
-                ),
-              }
+              score_envelope(
+                ss,
+                m.aic(obs, lengths?=wl.lengths),
+                m.bic(obs, lengths?=wl.lengths),
+                m.stationary_distribution(),
+              )
           }
         (@hmm.Gaussian(m), @hmm.ContinuousObs(obs)) =>
           match m.score_samples(obs, lengths?=wl.lengths) {
             Err(e) => error_envelope(e)
             Ok(ss) =>
-              {
-                "ok": ToJson::to_json(true),
-                "schema": ToJson::to_json(SCHEMA_V1),
-                "log_prob": ToJson::to_json(ss.log_prob),
-                "posteriors": ToJson::to_json(ss.posteriors),
-                "aic": ToJson::to_json(m.aic(obs, lengths?=wl.lengths).unwrap()),
-                "bic": ToJson::to_json(m.bic(obs, lengths?=wl.lengths).unwrap()),
-                "stationary_distribution": ToJson::to_json(
-                  m.stationary_distribution().unwrap(),
-                ),
-              }
+              score_envelope(
+                ss,
+                m.aic(obs, lengths?=wl.lengths),
+                m.bic(obs, lengths?=wl.lengths),
+                m.stationary_distribution(),
+              )
           }
         (@hmm.Poisson(m), @hmm.CountObs(obs)) =>
           match m.score_samples(obs, lengths?=wl.lengths) {
             Err(e) => error_envelope(e)
             Ok(ss) =>
-              {
-                "ok": ToJson::to_json(true),
-                "schema": ToJson::to_json(SCHEMA_V1),
-                "log_prob": ToJson::to_json(ss.log_prob),
-                "posteriors": ToJson::to_json(ss.posteriors),
-                "aic": ToJson::to_json(m.aic(obs, lengths?=wl.lengths).unwrap()),
-                "bic": ToJson::to_json(m.bic(obs, lengths?=wl.lengths).unwrap()),
-                "stationary_distribution": ToJson::to_json(
-                  m.stationary_distribution().unwrap(),
-                ),
-              }
+              score_envelope(
+                ss,
+                m.aic(obs, lengths?=wl.lengths),
+                m.bic(obs, lengths?=wl.lengths),
+                m.stationary_distribution(),
+              )
           }
         (@hmm.Gmm(m), @hmm.ContinuousObs(obs)) =>
           match m.score_samples(obs, lengths?=wl.lengths) {
             Err(e) => error_envelope(e)
             Ok(ss) =>
-              {
-                "ok": ToJson::to_json(true),
-                "schema": ToJson::to_json(SCHEMA_V1),
-                "log_prob": ToJson::to_json(ss.log_prob),
-                "posteriors": ToJson::to_json(ss.posteriors),
-                "aic": ToJson::to_json(m.aic(obs, lengths?=wl.lengths).unwrap()),
-                "bic": ToJson::to_json(m.bic(obs, lengths?=wl.lengths).unwrap()),
-                "stationary_distribution": ToJson::to_json(
-                  m.stationary_distribution().unwrap(),
-                ),
-              }
+              score_envelope(
+                ss,
+                m.aic(obs, lengths?=wl.lengths),
+                m.bic(obs, lengths?=wl.lengths),
+                m.stationary_distribution(),
+              )
           }
         _ =>
           error_envelope(
@@ -437,6 +439,20 @@ pub fn audit_workload_json(workload_text : String) -> String {
 }
 
 ///|
+fn render_svg_checked(
+  wl : @hmm.HmmWorkload,
+  dec_res : Result[@hmm.DecodeResult, @hmm.HmmError],
+  cert_res : Result[@hmm.HmmAuditCertificate, @hmm.HmmError],
+  fit_history? : @hmm.FitHistory,
+) -> String {
+  match (dec_res, cert_res) {
+    (Ok(dec), Ok(cert)) =>
+      @hmm.render_workload_svg(wl, dec.states, fit_history?, audit=cert)
+    (Err(e), _) | (_, Err(e)) => error_envelope(e).stringify()
+  }
+}
+
+///|
 /// Render a standalone 3-panel SVG dashboard for a workload (optionally fitting first).
 #export_name("render_svg_from_workload")
 pub fn render_svg_from_workload(
@@ -453,116 +469,100 @@ pub fn render_svg_from_workload(
             match m.fit(obs, lengths?=wl.lengths, options=wl.fit_options) {
               Err(e) => error_envelope(e).stringify()
               Ok((fitted, hist)) => {
-                let dec = fitted
-                  .decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm)
-                  .unwrap()
-                let cert = fitted
-                  .audit(obs, lengths?=wl.lengths, history=hist)
-                  .unwrap()
                 let wl2 = { ..wl, model: @hmm.Categorical(fitted), }
-                @hmm.render_workload_svg(
+                render_svg_checked(
                   wl2,
-                  dec.states,
+                  fitted.decode(
+                    obs,
+                    lengths?=wl.lengths,
+                    algorithm=wl.algorithm,
+                  ),
+                  fitted.audit(obs, lengths?=wl.lengths, history=hist),
                   fit_history=hist,
-                  audit=cert,
                 )
               }
             }
           } else {
-            match m.decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm) {
-              Err(e) => error_envelope(e).stringify()
-              Ok(dec) => {
-                let cert = m.audit(obs, lengths?=wl.lengths).unwrap()
-                @hmm.render_workload_svg(wl, dec.states, audit=cert)
-              }
-            }
+            render_svg_checked(
+              wl,
+              m.decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm),
+              m.audit(obs, lengths?=wl.lengths),
+            )
           }
         (@hmm.Gaussian(m), @hmm.ContinuousObs(obs)) =>
           if run_fit {
             match m.fit(obs, lengths?=wl.lengths, options=wl.fit_options) {
               Err(e) => error_envelope(e).stringify()
               Ok((fitted, hist)) => {
-                let dec = fitted
-                  .decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm)
-                  .unwrap()
-                let cert = fitted
-                  .audit(obs, lengths?=wl.lengths, history=hist)
-                  .unwrap()
                 let wl2 = { ..wl, model: @hmm.Gaussian(fitted), }
-                @hmm.render_workload_svg(
+                render_svg_checked(
                   wl2,
-                  dec.states,
+                  fitted.decode(
+                    obs,
+                    lengths?=wl.lengths,
+                    algorithm=wl.algorithm,
+                  ),
+                  fitted.audit(obs, lengths?=wl.lengths, history=hist),
                   fit_history=hist,
-                  audit=cert,
                 )
               }
             }
           } else {
-            match m.decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm) {
-              Err(e) => error_envelope(e).stringify()
-              Ok(dec) => {
-                let cert = m.audit(obs, lengths?=wl.lengths).unwrap()
-                @hmm.render_workload_svg(wl, dec.states, audit=cert)
-              }
-            }
+            render_svg_checked(
+              wl,
+              m.decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm),
+              m.audit(obs, lengths?=wl.lengths),
+            )
           }
         (@hmm.Poisson(m), @hmm.CountObs(obs)) =>
           if run_fit {
             match m.fit(obs, lengths?=wl.lengths, options=wl.fit_options) {
               Err(e) => error_envelope(e).stringify()
               Ok((fitted, hist)) => {
-                let dec = fitted
-                  .decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm)
-                  .unwrap()
-                let cert = fitted
-                  .audit(obs, lengths?=wl.lengths, history=hist)
-                  .unwrap()
                 let wl2 = { ..wl, model: @hmm.Poisson(fitted), }
-                @hmm.render_workload_svg(
+                render_svg_checked(
                   wl2,
-                  dec.states,
+                  fitted.decode(
+                    obs,
+                    lengths?=wl.lengths,
+                    algorithm=wl.algorithm,
+                  ),
+                  fitted.audit(obs, lengths?=wl.lengths, history=hist),
                   fit_history=hist,
-                  audit=cert,
                 )
               }
             }
           } else {
-            match m.decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm) {
-              Err(e) => error_envelope(e).stringify()
-              Ok(dec) => {
-                let cert = m.audit(obs, lengths?=wl.lengths).unwrap()
-                @hmm.render_workload_svg(wl, dec.states, audit=cert)
-              }
-            }
+            render_svg_checked(
+              wl,
+              m.decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm),
+              m.audit(obs, lengths?=wl.lengths),
+            )
           }
         (@hmm.Gmm(m), @hmm.ContinuousObs(obs)) =>
           if run_fit {
             match m.fit(obs, lengths?=wl.lengths, options=wl.fit_options) {
               Err(e) => error_envelope(e).stringify()
               Ok((fitted, hist)) => {
-                let dec = fitted
-                  .decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm)
-                  .unwrap()
-                let cert = fitted
-                  .audit(obs, lengths?=wl.lengths, history=hist)
-                  .unwrap()
                 let wl2 = { ..wl, model: @hmm.Gmm(fitted), }
-                @hmm.render_workload_svg(
+                render_svg_checked(
                   wl2,
-                  dec.states,
+                  fitted.decode(
+                    obs,
+                    lengths?=wl.lengths,
+                    algorithm=wl.algorithm,
+                  ),
+                  fitted.audit(obs, lengths?=wl.lengths, history=hist),
                   fit_history=hist,
-                  audit=cert,
                 )
               }
             }
           } else {
-            match m.decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm) {
-              Err(e) => error_envelope(e).stringify()
-              Ok(dec) => {
-                let cert = m.audit(obs, lengths?=wl.lengths).unwrap()
-                @hmm.render_workload_svg(wl, dec.states, audit=cert)
-              }
-            }
+            render_svg_checked(
+              wl,
+              m.decode(obs, lengths?=wl.lengths, algorithm=wl.algorithm),
+              m.audit(obs, lengths?=wl.lengths),
+            )
           }
         _ =>
           error_envelope(

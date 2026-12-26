@@ -31,8 +31,18 @@ pub(all) struct HmmWorkload {
 }
 
 ///|
+fn strip_optional_utf8_bom(text : String) -> String {
+  if !text.is_empty() && text[0] == 0xFEFF {
+    text.exact_view(start=1, end=text.length()).to_owned()
+  } else {
+    text
+  }
+}
+
+///|
 fn parse_json_strict(text : String) -> Result[Json, HmmError] {
-  try @json.parse(text, reject_duplicate_keys=true) catch {
+  let clean = strip_optional_utf8_bom(text)
+  try @json.parse(clean, reject_duplicate_keys=true) catch {
     e => Err(JsonParseError(e.to_string()))
   } noraise {
     j => Ok(j)

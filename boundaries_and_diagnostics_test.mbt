@@ -121,3 +121,322 @@ test "boundary: map vs viterbi decoder contract and empty observation rejection"
   assert_true(cat.sample(0) is Err(@hmm.InvalidParameter(_)))
   assert_true(cat.sample(5, initial_state=99) is Err(@hmm.InvalidParameter(_)))
 }
+
+///|
+test "edge: single-state (N=1) and length-1 (T=1) EM fit certifies across all 4 models" {
+  let opts = @hmm.FitOptions::default(n_iter=5, tol=1.0e-6, params="stmcwel")
+
+  let c1 = @hmm.CategoricalHMM::new([1.0], [[1.0]], [[0.5, 0.5]]).unwrap()
+  let (c1_fit, c1_hist) = c1.fit([1], options=opts).unwrap()
+  assert_true(c1_hist.monotone)
+  assert_true(c1_fit.audit([1], history=c1_hist).unwrap().certified)
+
+  let g1 = @hmm.GaussianHMM::new(
+    [1.0],
+    [[1.0]],
+    [[0.0, 0.0]],
+    @hmm.FullCov([[[1.0, 0.0], [0.0, 1.0]]]),
+    min_covar=1.0e-3,
+  ).unwrap()
+  let (g1_fit, g1_hist) = g1.fit([[2.5, -1.5]], options=opts).unwrap()
+  assert_true(g1_fit.audit([[2.5, -1.5]]).unwrap().certified)
+  assert_true(g1_fit.audit([[2.5, -1.5]]).unwrap().covariance_spd_ok)
+  assert_true(g1_hist.iterations >= 1)
+
+  let p1 = @hmm.PoissonHMM::new([1.0], [[1.0]], [[3.0, 2.0]]).unwrap()
+  let (p1_fit, p1_hist) = p1.fit([[5, 0]], options=opts).unwrap()
+  assert_true(p1_hist.monotone)
+  assert_true(p1_fit.audit([[5, 0]], history=p1_hist).unwrap().certified)
+
+  let m1 = @hmm.GMMHMM::new(
+    [1.0],
+    [[1.0]],
+    [[0.5, 0.5]],
+    [[[0.0], [1.0]]],
+    @hmm.GmmDiagCov([[[1.0], [1.0]]]),
+    min_covar=1.0e-3,
+  ).unwrap()
+  let (m1_fit, m1_hist) = m1.fit([[0.5]], options=opts).unwrap()
+  assert_true(m1_fit.audit([[0.5]]).unwrap().certified)
+  assert_true(m1_hist.iterations >= 1)
+}
+
+///|
+test "edge: multi-sequence lengths Baum-Welch EM monotonicity across all 4 models" {
+  let lens = [25, 20, 30]
+
+  let (_, c_obs, _) = @hmm.benchmark_casino(n_samples=75, seed=111UL)
+  let c_tpl = @hmm.CategoricalHMM::uniform(2, 6, min_prob=1.0e-6).unwrap()
+  let (c_fit, c_hist) = c_tpl
+    .fit(
+      c_obs,
+      lengths=lens,
+      options=@hmm.FitOptions::default(
+        n_iter=25,
+        tol=1.0e-6,
+        params="ste",
+        init_params="ste",
+        seed=11UL,
+      ),
+    )
+    .unwrap()
+  assert_true(
+    c_hist.monotone && c_hist.final_log_prob >= c_hist.log_likelihoods[0],
+  )
+  assert_true(
+    c_fit.audit(c_obs, lengths=lens, history=c_hist).unwrap().certified,
+  )
+
+  let (_, g_obs, _) = @hmm.benchmark_market_regimes(n_samples=75, seed=222UL)
+  let g_tpl = @hmm.GaussianHMM::uniform(3, 2, covariance_type=@hmm.Full).unwrap()
+  let (g_fit, g_hist) = g_tpl
+    .fit(
+      g_obs,
+      lengths=lens,
+      options=@hmm.FitOptions::default(
+        n_iter=25,
+        tol=1.0e-5,
+        params="stmc",
+        init_params="stmc",
+        seed=22UL,
+      ),
+    )
+    .unwrap()
+  assert_true(
+    g_hist.monotone && g_hist.final_log_prob >= g_hist.log_likelihoods[0],
+  )
+  assert_true(
+    g_fit.audit(g_obs, lengths=lens, history=g_hist).unwrap().certified,
+  )
+
+  let (_, p_obs, _) = @hmm.benchmark_sensor_counts(n_samples=75, seed=333UL)
+  let p_tpl = @hmm.PoissonHMM::uniform(3, 2).unwrap()
+  let (p_fit, p_hist) = p_tpl
+    .fit(
+      p_obs,
+      lengths=lens,
+      options=@hmm.FitOptions::default(
+        n_iter=25,
+        tol=1.0e-5,
+        params="stl",
+        init_params="stl",
+        seed=33UL,
+      ),
+    )
+    .unwrap()
+  assert_true(
+    p_hist.monotone && p_hist.final_log_prob >= p_hist.log_likelihoods[0],
+  )
+  assert_true(
+    p_fit.audit(p_obs, lengths=lens, history=p_hist).unwrap().certified,
+  )
+
+  let (_, m_obs, _) = @hmm.benchmark_bimodal_gmm(n_samples=75, seed=444UL)
+  let m_tpl = @hmm.GMMHMM::uniform(2, 2, 2, covariance_type=@hmm.Diag).unwrap()
+  let (m_fit, m_hist) = m_tpl
+    .fit(
+      m_obs,
+      lengths=lens,
+      options=@hmm.FitOptions::default(
+        n_iter=20,
+        tol=1.0e-5,
+        params="stmcw",
+        init_params="stmcw",
+        seed=44UL,
+      ),
+    )
+    .unwrap()
+  assert_true(
+    m_hist.monotone && m_hist.final_log_prob >= m_hist.log_likelihoods[0],
+  )
+  assert_true(
+    m_fit.audit(m_obs, lengths=lens, history=m_hist).unwrap().certified,
+  )
+}
+
+///|
+test "edge: near-singular collinear covariance jitter recovery in Full/Tied Gaussian & GMM" {
+  // Perfectly collinear 2D data (feature 1 == 2 * feature 0 -> rank-1 covariance!)
+  let collinear : Array[Array[Double]] = Array::makei(40, fn(t) {
+    let base = if t < 20 {
+      -2.0 + 0.05 * t.to_double()
+    } else {
+      3.0 + 0.05 * (t - 20).to_double()
+    }
+    [base, 2.0 * base]
+  })
+  for ct in [@hmm.Full, @hmm.Tied] {
+    let tpl = @hmm.GaussianHMM::uniform(
+      2,
+      2,
+      covariance_type=ct,
+      min_covar=1.0e-3,
+    ).unwrap()
+    let (fitted, _) = tpl
+      .fit(
+        collinear,
+        options=@hmm.FitOptions::default(
+          n_iter=15,
+          tol=1.0e-5,
+          params="stmc",
+          init_params="stmc",
+          seed=17UL,
+        ),
+      )
+      .unwrap()
+    let cert = fitted.audit(collinear).unwrap()
+    assert_true(cert.certified && cert.covariance_spd_ok)
+  }
+
+  let gmm_tpl = @hmm.GMMHMM::uniform(
+    2,
+    2,
+    2,
+    covariance_type=@hmm.Full,
+    min_covar=1.0e-3,
+  ).unwrap()
+  let (gmm_fit, _) = gmm_tpl
+    .fit(
+      collinear,
+      options=@hmm.FitOptions::default(
+        n_iter=10,
+        tol=1.0e-5,
+        params="stmcw",
+        init_params="stmcw",
+        seed=19UL,
+      ),
+    )
+    .unwrap()
+  let gmm_cert = gmm_fit.audit(collinear).unwrap()
+  assert_true(gmm_cert.certified && gmm_cert.covariance_spd_ok)
+}
+
+///|
+test "edge: extreme emission scaling (1e6 offset & 1e-6 variance) avoids cancellation" {
+  // Large mean offset (1e6) with small spread (0.01): naive E[X^2] - E[X]^2 loses precision
+  let obs : Array[Array[Double]] = Array::makei(40, fn(t) {
+    let shift = if t < 20 { 1.0e6 } else { 1.0e6 + 5.0 }
+    let jitter = (t % 5 - 2).to_double() * 0.01
+    [shift + jitter, shift - jitter]
+  })
+  let tpl = @hmm.GaussianHMM::uniform(
+    2,
+    2,
+    covariance_type=@hmm.Full,
+    min_covar=1.0e-6,
+  ).unwrap()
+  let (fitted, hist) = tpl
+    .fit(
+      obs,
+      options=@hmm.FitOptions::default(
+        n_iter=20,
+        tol=1.0e-6,
+        params="stmc",
+        init_params="stmc",
+        seed=91UL,
+      ),
+    )
+    .unwrap()
+  let cert = fitted.audit(obs, history=hist).unwrap()
+  assert_true(cert.certified && cert.covariance_spd_ok)
+
+  // Tiny (1e-6) and huge (1e6) spherical variances remain finite and exact
+  let tiny_g = @hmm.GaussianHMM::new(
+    [0.5, 0.5],
+    [[0.8, 0.2], [0.2, 0.8]],
+    [[0.0], [1.0]],
+    @hmm.SphericalCov([1.0e-6, 1.0e6]),
+  ).unwrap()
+  assert_true(
+    tiny_g.audit([[0.0], [0.001], [500.0], [-400.0]]).unwrap().certified,
+  )
+}
+
+///|
+test "edge: JSON UTF-8 BOM and CRLF formatting invariance" {
+  let wl = @hmm.load_benchmark("casino").unwrap()
+  let compact = wl.to_json_string()
+  let bom_crlf = "\u{FEFF}" +
+    "{\r\n" +
+    compact.exact_view(start=1, end=compact.length()).to_owned() +
+    "\r\n"
+  let parsed = @hmm.HmmWorkload::from_json_string(bom_crlf).unwrap()
+  assert_eq(parsed.title, wl.title)
+  assert_eq(parsed.state_labels, wl.state_labels)
+
+  // Model-level BOM + CRLF round-trip
+  let (g, g_obs, _) = @hmm.benchmark_market_regimes(n_samples=20)
+  let g_bom = "\u{FEFF}" + g.to_json_string() + "\r\n"
+  let g_rt = @hmm.GaussianHMM::from_json_string(g_bom).unwrap()
+  assert_true(
+    (g.score(g_obs).unwrap() - g_rt.score(g_obs).unwrap()).abs() < 1.0e-12,
+  )
+}
+
+///|
+test "edge: built-in benchmarks clamp non-positive n_samples without panicking" {
+  let (c, c_obs, c_st) = @hmm.benchmark_casino(n_samples=0)
+  assert_eq(c_obs.length(), 1)
+  assert_eq(c_st.length(), 1)
+  assert_true(c.audit(c_obs).unwrap().certified)
+
+  let (_, w_obs, _) = @hmm.benchmark_weather(n_samples=-5)
+  assert_eq(w_obs.length(), 1)
+
+  let (_, g_obs, _) = @hmm.benchmark_market_regimes(n_samples=0)
+  assert_eq(g_obs.length(), 1)
+
+  let (_, p_obs, _) = @hmm.benchmark_sensor_counts(n_samples=0)
+  assert_eq(p_obs.length(), 1)
+
+  let (_, m_obs, _) = @hmm.benchmark_bimodal_gmm(n_samples=0)
+  assert_eq(m_obs.length(), 1)
+
+  assert_true(
+    @hmm.load_benchmark("unknown_name") is Err(@hmm.InvalidParameter(_)),
+  )
+}
+
+///|
+test "edge: fail-closed invalid observation, NaN/Inf, and hyperparameter diagnostics" {
+  let g = @hmm.GaussianHMM::uniform(2, 2, covariance_type=@hmm.Diag).unwrap()
+  let nan = 0.0 / 0.0
+  let pos_inf = 1.0 / 0.0
+  let neg_inf = -1.0 / 0.0
+  // NaN / +/-Inf continuous observations rejected fail-closed
+  assert_true(g.score([[nan, 0.0]]) is Err(@hmm.InvalidObservation(_)))
+  assert_true(g.score([[pos_inf, 0.0]]) is Err(@hmm.InvalidObservation(_)))
+  assert_true(g.score([[0.0, neg_inf]]) is Err(@hmm.InvalidObservation(_)))
+  // Wrong feature dimension rejected
+  assert_true(g.score([[1.0, 2.0, 3.0]]) is Err(@hmm.InvalidDimension(_)))
+  // Invalid FitOptions rejected
+  assert_true(
+    g.fit([[0.0, 0.0]], options=@hmm.FitOptions::default(n_iter=0))
+    is Err(@hmm.InvalidParameter(_)),
+  )
+  assert_true(
+    g.fit([[0.0, 0.0]], options=@hmm.FitOptions::default(tol=-1.0))
+    is Err(@hmm.InvalidParameter(_)),
+  )
+  assert_true(
+    g.fit([[0.0, 0.0]], options=@hmm.FitOptions::default(startprob_prior=0.0))
+    is Err(@hmm.InvalidParameter(_)),
+  )
+  assert_true(
+    g.fit([[0.0, 0.0]], options=@hmm.FitOptions::default(transmat_prior=-0.5))
+    is Err(@hmm.InvalidParameter(_)),
+  )
+  // GMM NaN observation & mismatched feature dimension rejected
+  let gmm = @hmm.GMMHMM::uniform(2, 2, 2, covariance_type=@hmm.Full).unwrap()
+  assert_true(gmm.score([[nan, 1.0]]) is Err(@hmm.InvalidObservation(_)))
+  assert_true(gmm.score([[1.0]]) is Err(@hmm.InvalidDimension(_)))
+  // Invalid JSON covariance_type and algorithm rejected fail-closed
+  let bad_ct = "{\"model_type\":\"gaussian\",\"covariance_type\":\"skew\",\"startprob\":[1.0],\"transmat\":[[1.0]],\"means\":[[0.0]],\"covars\":[[1.0]]}"
+  assert_true(
+    @hmm.GaussianHMM::from_json_string(bad_ct) is Err(@hmm.JsonSchemaError(_)),
+  )
+  let bad_alg = "{\"model\":{\"model_type\":\"categorical\",\"startprob\":[1.0],\"transmat\":[[1.0]],\"emissionprob\":[[1.0]]},\"observations\":[0],\"algorithm\":\"beam\"}"
+  assert_true(
+    @hmm.HmmWorkload::from_json_string(bad_alg) is Err(@hmm.JsonSchemaError(_)),
+  )
+}
