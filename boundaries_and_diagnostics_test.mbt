@@ -439,4 +439,160 @@ test "edge: fail-closed invalid observation, NaN/Inf, and hyperparameter diagnos
   assert_true(
     @hmm.HmmWorkload::from_json_string(bad_alg) is Err(@hmm.JsonSchemaError(_)),
   )
+  // Unknown FitOptions.params / init_params flags rejected fail-closed
+  assert_true(
+    g.fit([[0.0, 0.0]], options=@hmm.FitOptions::default(params="stx"))
+    is Err(@hmm.InvalidParameter(_)),
+  )
+  assert_true(
+    g.fit([[0.0, 0.0]], options=@hmm.FitOptions::default(init_params="z"))
+    is Err(@hmm.InvalidParameter(_)),
+  )
+}
+
+///|
+test "edge: zero-panic constructor and low-level API dimension safety" {
+  // Mismatched transmat row counts fail closed with Err instead of OOB panic
+  assert_true(
+    @hmm.CategoricalHMM::new([0.5, 0.5], [[1.0]], [[0.5, 0.5], [0.5, 0.5]])
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_true(
+    @hmm.PoissonHMM::new([0.5, 0.5], [[1.0]], [[1.0], [2.0]])
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_true(
+    @hmm.GaussianHMM::new(
+      [0.5, 0.5],
+      [[1.0]],
+      [[0.0], [1.0]],
+      @hmm.SphericalCov([1.0, 1.0]),
+    )
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_true(
+    @hmm.GMMHMM::new(
+      [0.5, 0.5],
+      [[1.0]],
+      [[0.5, 0.5], [0.5, 0.5]],
+      [[[0.0], [1.0]], [[2.0], [3.0]]],
+      @hmm.GmmSphericalCov([[1.0, 1.0], [1.0, 1.0]]),
+    )
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  // Low-level core/math APIs fail closed on mismatched or empty inputs
+  assert_true(
+    @hmm.forward_log([0.5, 0.5], [[1.0]], [[0.0, 0.0]])
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_true(
+    @hmm.backward_log([[0.5, 0.5], [1.0]], [[0.0, 0.0]])
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_true(
+    @hmm.viterbi_log([0.5, 0.5], [[0.5], [0.5, 0.5]], [[0.0, 0.0]])
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_true(
+    @hmm.log_mvn_density_diag([[0.0, 0.0]], [[0.0, 0.0]], [[1.0]])
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_true(
+    @hmm.log_mvn_density_spherical([[0.0]], [[0.0], [1.0]], [1.0])
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_true(
+    @hmm.log_mvn_density_full([[0.0, 0.0]], [[0.0, 0.0]], [[[1.0]]])
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_true(
+    @hmm.compute_stationary_distribution([[0.5, 0.5], [1.0]])
+    is Err(@hmm.InvalidDimension(_)),
+  )
+  assert_eq(@hmm.compute_posteriors_log([], []).length(), 0)
+  assert_eq(@hmm.compute_filtered_log([]).length(), 0)
+  assert_eq(@hmm.map_decode([[]]).states.length(), 1)
+  let rng = @hmm.Rng::new(1UL)
+  assert_eq(@hmm.kmeans_pp([], 2, rng).length(), 0)
+  assert_eq(@hmm.empirical_covariance([], 1.0e-3).length(), 0)
+  assert_eq(rng.sample_categorical([]), 0)
+}
+
+///|
+test "edge: fail-closed JSON unknown keys, dimension mismatch, integer overflow, and UInt64 seed" {
+  // Unknown semantic key (typo 'covar_type') rejected fail-closed instead of silently defaulting to Diag
+  let typo_cov = "{\"model_type\":\"gaussian\",\"covar_type\":\"full\",\"startprob\":[1.0],\"transmat\":[[1.0]],\"means\":[[0.0]],\"covars\":[[1.0]]}"
+  assert_true(
+    @hmm.GaussianHMM::from_json_string(typo_cov) is Err(@hmm.JsonSchemaError(_)),
+  )
+  // Mismatched declared n_components / n_features / n_mix rejected fail-closed
+  let bad_nc = "{\"model_type\":\"categorical\",\"n_components\":5,\"startprob\":[0.5,0.5],\"transmat\":[[0.8,0.2],[0.2,0.8]],\"emissionprob\":[[0.7,0.3],[0.3,0.7]]}"
+  assert_true(
+    @hmm.CategoricalHMM::from_json_string(bad_nc)
+    is Err(@hmm.JsonSchemaError(_)),
+  )
+  let bad_nf = "{\"model_type\":\"poisson\",\"n_features\":4,\"startprob\":[1.0],\"transmat\":[[1.0]],\"lambdas\":[[2.0]]}"
+  assert_true(
+    @hmm.PoissonHMM::from_json_string(bad_nf) is Err(@hmm.JsonSchemaError(_)),
+  )
+  // Out-of-32-bit-range integer rejected fail-closed
+  let big_int = "{\"model\":{\"model_type\":\"categorical\",\"startprob\":[1.0],\"transmat\":[[1.0]],\"emissionprob\":[[1.0]]},\"observations\":[1e20]}"
+  assert_true(
+    @hmm.HmmWorkload::from_json_string(big_int) is Err(@hmm.JsonSchemaError(_)),
+  )
+  // Lossless round-trip for UInt64 seeds > 2^31 and > 2^53
+  let wl0 = @hmm.load_benchmark("casino").unwrap()
+  for big_seed in [3000000000UL, 18000000000000000000UL] {
+    let wl : @hmm.HmmWorkload = {
+      ..wl0,
+      fit_options: { ..wl0.fit_options, seed: big_seed, },
+    }
+    let rt = @hmm.HmmWorkload::from_json_string(wl.to_json_string()).unwrap()
+    assert_eq(rt.fit_options.seed, big_seed)
+  }
+}
+
+///|
+test "edge: non-finite EM trace monotonicity and empty audit fail closed; SVG never emits NaN" {
+  let (mono_inf, drop_inf) = @hmm.check_em_trace_monotonicity([
+    -10.0, @double.neg_infinity,
+  ])
+  assert_true(!mono_inf && drop_inf.is_inf())
+  let (mono_nan, _) = @hmm.check_em_trace_monotonicity([
+    -10.0, @double.not_a_number,
+  ])
+  assert_true(!mono_nan)
+  assert_true(
+    @hmm.build_audit_certificate(
+      "categorical",
+      1,
+      1,
+      [1.0],
+      [[1.0]],
+      [],
+      0.0,
+      true,
+      0,
+      None,
+    )
+    is Err(@hmm.InvalidObservation(_)),
+  )
+  // SVG safety on empty startprob & non-finite audit / observations
+  let empty_svg = @hmm.render_hmm_svg("Empty", [], [], [], [])
+  assert_true(empty_svg.has_prefix("<svg ") && !empty_svg.contains("NaN"))
+  let det = @hmm.CategoricalHMM::new([1.0, 0.0], [[1.0, 0.0], [0.0, 1.0]], [
+    [1.0, 0.0],
+    [0.0, 1.0],
+  ]).unwrap()
+  let bad_cert = det.audit([0, 1]).unwrap()
+  assert_true(!bad_cert.certified)
+  let bad_svg = @hmm.render_hmm_svg(
+    "Impossible",
+    det.startprob,
+    det.transmat,
+    [0.0, 1.0],
+    [0, 0],
+    audit=bad_cert,
+  )
+  assert_true(bad_svg.contains("AUDIT UNCERTIFIED") && !bad_svg.contains("NaN"))
 }

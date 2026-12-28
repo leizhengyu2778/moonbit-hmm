@@ -19,6 +19,8 @@ pub fn benchmark_market_regimes(n_samples? : Int32, seed? : UInt64) -> (Gaussian
 
 pub fn benchmark_sensor_counts(n_samples? : Int32, seed? : UInt64) -> (PoissonHMM, Array[Array[Int32]], Array[Int32])
 
+pub fn benchmark_usgs_earthquakes() -> (PoissonHMM, Array[Array[Int32]])
+
 pub fn benchmark_weather(n_samples? : Int32, seed? : UInt64) -> (CategoricalHMM, Array[Int32], Array[Int32])
 
 pub fn build_audit_certificate(String, Int32, Int32, Array[Double], Array[Array[Double]], Array[Array[Array[Double]]], Double, Bool, Int32, FitHistory?) -> Result[HmmAuditCertificate, HmmError]
@@ -26,6 +28,8 @@ pub fn build_audit_certificate(String, Int32, Int32, Array[Double], Array[Array[
 pub fn check_em_trace_monotonicity(Array[Double]) -> (Bool, Double)
 
 pub fn cholesky_lower(Array[Array[Double]]) -> Result[Array[Array[Double]], HmmError]
+
+pub fn compute_filtered_log(Array[Array[Double]]) -> Array[Array[Double]]
 
 pub fn compute_posteriors_log(Array[Array[Double]], Array[Array[Double]]) -> Array[Array[Double]]
 
@@ -75,6 +79,8 @@ pub fn mstep_start_and_trans(Array[Double], Array[Array[Double]], Array[Double],
 
 pub fn normalize_inplace(Array[Double]) -> Bool
 
+pub fn predict_next_state_proba(Array[Double], Array[Array[Double]]) -> Result[Array[Double], HmmError]
+
 pub fn random_simplex(Int32, Rng) -> Array[Double]
 
 pub fn render_hmm_svg(String, Array[Double], Array[Array[Double]], Array[Double], Array[Int32], state_labels? : Array[String], fit_history? : FitHistory, audit? : HmmAuditCertificate, width? : Int32, height? : Int32) -> String
@@ -117,7 +123,9 @@ pub fn CategoricalHMM::audit(Self, Array[Int32], lengths? : Array[Int32], histor
 pub fn CategoricalHMM::bic(Self, Array[Int32], lengths? : Array[Int32]) -> Result[Double, HmmError]
 pub fn CategoricalHMM::compute_log_likelihood(Self, Array[Int32]) -> Result[Array[Array[Double]], HmmError]
 pub fn CategoricalHMM::decode(Self, Array[Int32], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[DecodeResult, HmmError]
+pub fn CategoricalHMM::filter_proba(Self, Array[Int32], lengths? : Array[Int32]) -> Result[Array[Array[Double]], HmmError]
 pub fn CategoricalHMM::fit(Self, Array[Int32], lengths? : Array[Int32], options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
+pub fn CategoricalHMM::fit_best(Self, Array[Int32], lengths? : Array[Int32], n_restarts? : Int32, options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
 pub fn CategoricalHMM::from_json_string(String) -> Result[Self, HmmError]
 pub fn CategoricalHMM::from_json_value(@json.Json) -> Result[Self, HmmError]
 pub fn CategoricalHMM::n_free_params(Self) -> Int32
@@ -201,7 +209,9 @@ pub fn GMMHMM::audit(Self, Array[Array[Double]], lengths? : Array[Int32], histor
 pub fn GMMHMM::bic(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Double, HmmError]
 pub fn GMMHMM::compute_log_likelihood(Self, Array[Array[Double]]) -> Result[Array[Array[Double]], HmmError]
 pub fn GMMHMM::decode(Self, Array[Array[Double]], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[DecodeResult, HmmError]
+pub fn GMMHMM::filter_proba(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Array[Array[Double]], HmmError]
 pub fn GMMHMM::fit(Self, Array[Array[Double]], lengths? : Array[Int32], options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
+pub fn GMMHMM::fit_best(Self, Array[Array[Double]], lengths? : Array[Int32], n_restarts? : Int32, options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
 pub fn GMMHMM::from_json_string(String) -> Result[Self, HmmError]
 pub fn GMMHMM::from_json_value(@json.Json) -> Result[Self, HmmError]
 pub fn GMMHMM::n_free_params(Self) -> Int32
@@ -246,7 +256,9 @@ pub fn GaussianHMM::audit(Self, Array[Array[Double]], lengths? : Array[Int32], h
 pub fn GaussianHMM::bic(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Double, HmmError]
 pub fn GaussianHMM::compute_log_likelihood(Self, Array[Array[Double]]) -> Result[Array[Array[Double]], HmmError]
 pub fn GaussianHMM::decode(Self, Array[Array[Double]], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[DecodeResult, HmmError]
+pub fn GaussianHMM::filter_proba(Self, Array[Array[Double]], lengths? : Array[Int32]) -> Result[Array[Array[Double]], HmmError]
 pub fn GaussianHMM::fit(Self, Array[Array[Double]], lengths? : Array[Int32], options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
+pub fn GaussianHMM::fit_best(Self, Array[Array[Double]], lengths? : Array[Int32], n_restarts? : Int32, options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
 pub fn GaussianHMM::from_json_string(String) -> Result[Self, HmmError]
 pub fn GaussianHMM::from_json_value(@json.Json) -> Result[Self, HmmError]
 pub fn GaussianHMM::full_covars(Self) -> Array[Array[Array[Double]]]
@@ -354,7 +366,9 @@ pub fn PoissonHMM::audit(Self, Array[Array[Int32]], lengths? : Array[Int32], his
 pub fn PoissonHMM::bic(Self, Array[Array[Int32]], lengths? : Array[Int32]) -> Result[Double, HmmError]
 pub fn PoissonHMM::compute_log_likelihood(Self, Array[Array[Int32]]) -> Result[Array[Array[Double]], HmmError]
 pub fn PoissonHMM::decode(Self, Array[Array[Int32]], lengths? : Array[Int32], algorithm? : DecodeAlgorithm) -> Result[DecodeResult, HmmError]
+pub fn PoissonHMM::filter_proba(Self, Array[Array[Int32]], lengths? : Array[Int32]) -> Result[Array[Array[Double]], HmmError]
 pub fn PoissonHMM::fit(Self, Array[Array[Int32]], lengths? : Array[Int32], options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
+pub fn PoissonHMM::fit_best(Self, Array[Array[Int32]], lengths? : Array[Int32], n_restarts? : Int32, options? : FitOptions) -> Result[(Self, FitHistory), HmmError]
 pub fn PoissonHMM::from_json_string(String) -> Result[Self, HmmError]
 pub fn PoissonHMM::from_json_value(@json.Json) -> Result[Self, HmmError]
 pub fn PoissonHMM::n_free_params(Self) -> Int32

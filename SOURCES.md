@@ -11,14 +11,14 @@ All source code, CLI tooling, test suites, SVG renderers, and verification scrip
 
 - **`hmmlearn/hmmlearn`** (`https://github.com/hmmlearn/hmmlearn`, version `0.3.3`, **BSD-3-Clause License**, Copyright (c) 2014 hmmlearn authors and contributors):
   - API & mathematical semantics faithfully ported in pure MoonBit 1.0:
-    - Log-space Forward-Backward (`forward_log`, `backward_log`), posterior state occupancy $\gamma_t(i)$, pairwise expected transition counts $\xi_t(i, j)$, Viterbi maximum-joint-probability decoding, and MAP posterior decoding, including multi-sequence batching via `lengths`.
+    - Log-space Forward-Backward (`forward_log`, `backward_log`), causal online filtering (`compute_filtered_log`, `filter_proba`, `predict_next_state_proba`), posterior state occupancy $\gamma_t(i)$, pairwise expected transition counts $\xi_t(i, j)$, Viterbi maximum-joint-probability decoding, MAP posterior decoding, multi-restart EM (`fit_best`), and multi-sequence batching via `lengths`.
     - `CategoricalHMM`: discrete symbol emissions, Dirichlet prior / `min_prob` smoothing, selective parameter freezing (`params`), `score`, `score_samples`, `decode`, `predict`, `predict_proba`, `fit`, `sample`, `aic`, `bic`, stationary distribution.
     - `GaussianHMM`: multivariate Gaussian emissions with all 4 covariance parameterizations (`Spherical`, `Diag`, `Full`, `Tied`), Cholesky log-determinant & triangular solves, `min_covar` regularization, K-means++ deterministic initialization, conjugate priors (`means_prior`/`means_weight`/`covars_prior`/`covars_weight`), and full EM updates.
     - `PoissonHMM`: multivariate non-negative integer count emissions with exact $\ln(k!)$ (table + Lanczos `lgamma`), Gamma prior / MLE EM updates, and exact Poisson sampling.
     - `GMMHMM`: Gaussian Mixture emissions with $M$ mixture components per hidden state, all 4 covariance types (`Spherical`, `Diag`, `Full`, `Tied`), log-space mixture responsibilities $\gamma_t(i, m)$, 2-level K-means++ initialization, and full EM updates.
   - **Intentional Mathematical Clarifications**:
     - `GMMHMM::n_free_params()` counts `n_components * (n_mix - 1)` free mixture-weight degrees of freedom (since each of the `n_components` hidden states has its own normalized mixture-weight simplex of size `n_mix`), whereas upstream `hmmlearn 0.3.3` `_emissions.py` line 183 computes `n_mix - 1`. `CategoricalHMM`, `GaussianHMM`, and `PoissonHMM` free-parameter counts match `hmmlearn 0.3.3` identically.
-    - `moonbit-hmm` adds an independent probability-conservation and EM-monotonicity audit certificate (`HmmAuditCertificate`), strict JSON round-trip validation, and zero-dependency offline SVG rendering.
+    - `moonbit-hmm` adds causal online forward filtering (`filter_proba`, `predict_next_state_proba`), deterministic multi-restart `fit_best`, an independent probability-conservation and EM-monotonicity audit certificate (`HmmAuditCertificate`), fail-closed unknown-key/dimension JSON round-trip validation, and zero-dependency offline SVG rendering.
 
 ## Classical Algorithmic & Mathematical Literature
 
@@ -27,6 +27,7 @@ All source code, CLI tooling, test suites, SVG renderers, and verification scrip
    - L. E. Baum, T. Petrie, G. Soules, & N. Weiss (1970), *"A Maximization Technique Occurring in the Statistical Analysis of Probabilistic Functions of Markov Chains"*, *Annals of Mathematical Statistics*, 41(1), 164–171.
    - A. J. Viterbi (1967), *"Error Bounds for Convolutional Codes and an Asymptotically Optimum Decoding Algorithm"*, *IEEE Transactions on Information Theory*, 13(2), 260–269.
    - X. Huang, A. Acero, & H.-W. Hon (2001), *Spoken Language Processing*, Prentice Hall, pp. 443–445 (Gaussian & GMM HMM MAP/EM covariance updates referenced by `hmmlearn`).
+   - W. Zucchini, I. L. MacDonald, & R. Langrock (2016), *Hidden Markov Models for Time Series: An Introduction Using R* (2nd ed.), CRC Press, Chapter 1 (USGS 1900–2006 major earthquake count Poisson-HMM model selection benchmark).
 
 2. **Numerical Linear Algebra, Special Functions & Deterministic Sampling**
    - C. Lanczos (1964), *"A Precision Approximation of the Gamma Function"*, *SIAM Journal on Numerical Analysis*, Series B, 1(1), 86–96 (Godfrey $g=7$, 9-term coefficients for $\ln\Gamma(z)$).
@@ -35,18 +36,20 @@ All source code, CLI tooling, test suites, SVG renderers, and verification scrip
    - W. Hörmann (1993), *"The Transformed Rejection Method for Generating Poisson Random Variables"*, *Insurance: Mathematics and Economics*, 12(1), 39–45 (exact fast sampling for $\lambda \ge 30$).
    - G. L. Steele, D. Lea, & C. H. Flood (2014), *"Fast Splittable Pseudorandom Number Generators"* (SplitMix64), *OOPSLA 2014*.
 
-## Built-in Benchmarks & Example Data Provenance
+## Built-in Benchmarks & Example Data Provenance (Three-Tier Classification)
 
-All built-in benchmarks (`benchmarks.mbt`) and JSON example workloads (`examples/*.json`) are **Category A: Original Synthetic** parameter sets authored specifically for `moonbit-hmm` and licensed under Apache-2.0:
+Every built-in benchmark (`benchmarks.mbt`) and JSON example workload (`examples/*.json`) is explicitly classified by legal provenance:
 
-| Benchmark | File / Generator | Model Family | Description |
-| --- | --- | --- | --- |
-| `casino` | `examples/casino_categorical.json` / `benchmark_casino` | `CategoricalHMM` | Classic 2-state Fair vs Loaded 6-sided die observation model (inspired by the standard Durbin et al. textbook motif; freshly synthesized parameters & sequence) |
-| `weather` | `examples/weather_categorical.json` / `benchmark_weather` | `CategoricalHMM` | 3-state Sunny/Cloudy/Rainy -> Walk/Shop/Clean discrete chain |
-| `market_regimes` | `examples/regime_gaussian_full.json` / `benchmark_market_regimes` | `GaussianHMM` (`Full`) | 3-regime 2D correlated return-and-volatility switching series |
-| `sensor_diag` | `examples/regime_gaussian_diag.json` | `GaussianHMM` (`Diag`) | 2-state 3D diagonal-covariance industrial telemetry sequence |
-| `server_counts` | `examples/counts_poisson.json` / `benchmark_sensor_counts` | `PoissonHMM` | 3-state 2D request/error Poisson count burst sequence |
-| `bimodal_gmm` | `examples/bimodal_gmm.json` / `benchmark_bimodal_gmm` | `GMMHMM` (`Full`) | 2-state, 2-mixture 2D bimodal telemetry switching model |
+| Tier | Benchmark | File / Generator | Model Family | License / Legal Basis & Description |
+| --- | --- | --- | --- | --- |
+| **Category A: Original Synthetic** | `casino` | `examples/casino_categorical.json` / `benchmark_casino` | `CategoricalHMM` | **Apache-2.0 (Original)**. Classic 2-state Fair vs Loaded 6-sided die motif with freshly synthesized parameters & sequence |
+| **Category A: Original Synthetic** | `weather` | `examples/weather_categorical.json` / `benchmark_weather` | `CategoricalHMM` | **Apache-2.0 (Original)**. 3-state Sunny/Cloudy/Rainy -> Walk/Shop/Clean discrete chain |
+| **Category A: Original Synthetic** | `market_regimes` | `examples/regime_gaussian_full.json` / `benchmark_market_regimes` | `GaussianHMM` (`Full`) | **Apache-2.0 (Original)**. 3-regime 2D correlated return-and-volatility switching series |
+| **Category A: Original Synthetic** | `sensor_diag` | `examples/regime_gaussian_diag.json` | `GaussianHMM` (`Diag`) | **Apache-2.0 (Original)**. 2-state 3D diagonal-covariance industrial telemetry sequence |
+| **Category A: Original Synthetic** | `server_counts` | `examples/counts_poisson.json` / `benchmark_sensor_counts` | `PoissonHMM` | **Apache-2.0 (Original)**. 3-state 2D request/error Poisson count burst sequence |
+| **Category A: Original Synthetic** | `bimodal_gmm` | `examples/bimodal_gmm.json` / `benchmark_bimodal_gmm` | `GMMHMM` (`Full`) | **Apache-2.0 (Original)**. 2-state, 2-mixture 2D bimodal telemetry switching model |
+| **Category B: Public Domain** | `usgs_earthquakes` | `examples/usgs_earthquakes_poisson.json` / `benchmark_usgs_earthquakes` | `PoissonHMM` | **Public Domain (17 U.S.C. § 105 — U.S. Federal Government Work)**. U.S. Geological Survey (`earthquake.usgs.gov`) annual worldwide magnitude $\ge 7.0$ earthquake counts (1900–2006, $T = 107$ years); uncopyrightable historical geophysical measurements & canonical benchmark in Zucchini/MacDonald/Langrock Ch. 1 and `hmmlearn`'s `PoissonHMM` tutorial |
+| **Category C: Offline Reference** | `verify_oracle.py` | `verification/verify_oracle.py` | All 4 models (11 configs) | **Offline Dev/CI Only (Not Bundled/Linked)**. Clean-room Python+NumPy+SciPy reference kernel & optional CI upstream `hmmlearn` differential check |
 
 ## Offline Independent Verification Tools (Not Bundled or Linked)
 

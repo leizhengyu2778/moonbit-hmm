@@ -31,6 +31,9 @@ pub fn PoissonHMM::new(
   if n_components <= 0 {
     return Err(InvalidDimension("n_components must be positive"))
   }
+  if transmat.length() != n_components {
+    return Err(InvalidDimension("transmat row count must equal n_components"))
+  }
   if lambdas.length() != n_components {
     return Err(InvalidDimension("lambdas row count must equal n_components"))
   }
@@ -306,6 +309,41 @@ pub fn PoissonHMM::predict_proba(
 }
 
 ///|
+/// Return causal online filtered state probabilities `P(z_t = i | x_0..x_t)` without
+/// future lookahead (suitable for real-time traffic/event-rate monitoring).
+pub fn PoissonHMM::filter_proba(
+  self : PoissonHMM,
+  obs : Array[Array[Int32]],
+  lengths? : Array[Int32],
+) -> Result[Array[Array[Double]], HmmError] {
+  match self.validate() {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let slices = match split_lengths(obs.length(), lengths) {
+    Ok(s) => s
+    Err(e) => return Err(e)
+  }
+  let filtered : Array[Array[Double]] = []
+  for sl in slices {
+    let (s, e) = sl
+    let sub = slice_int2d_obs(obs, s, e)
+    let log_em = match self.compute_log_likelihood(sub) {
+      Ok(v) => v
+      Err(err) => return Err(err)
+    }
+    let fwd = match forward_log(self.startprob, self.transmat, log_em) {
+      Ok(v) => v
+      Err(err) => return Err(err)
+    }
+    for row in compute_filtered_log(fwd.fwd_lattice) {
+      filtered.push(row)
+    }
+  }
+  Ok(filtered)
+}
+
+///|
 /// Decode optimal hidden state sequence via Viterbi (default) or MAP.
 pub fn PoissonHMM::decode(
   self : PoissonHMM,
@@ -548,6 +586,49 @@ pub fn PoissonHMM::fit(
     final_log_prob: final_ll,
   }
   Ok((cur, history))
+}
+
+///|
+/// Fit `PoissonHMM` across `n_restarts` deterministic seeds (`options.seed + k`)
+/// and return the candidate with the highest finite log-likelihood.
+pub fn PoissonHMM::fit_best(
+  self : PoissonHMM,
+  obs : Array[Array[Int32]],
+  lengths? : Array[Int32],
+  n_restarts~ : Int32 = 5,
+  options~ : FitOptions = FitOptions::default(params="stl", init_params="stl"),
+) -> Result[(PoissonHMM, FitHistory), HmmError] {
+  if n_restarts <= 0 {
+    return Err(InvalidParameter("n_restarts must be positive"))
+  }
+  let mut best : (PoissonHMM, FitHistory)? = None
+  for k in 0..<n_restarts {
+    let run_opts : FitOptions = {
+      ..options,
+      seed: options.seed + k.to_uint64(),
+    }
+    let cand = match self.fit(obs, lengths?, options=run_opts) {
+      Ok(res) => res
+      Err(e) => return Err(e)
+    }
+    best = match best {
+      None => Some(cand)
+      Some(prev) =>
+        if is_finite(cand.1.final_log_prob) &&
+          (
+            !is_finite(prev.1.final_log_prob) ||
+            cand.1.final_log_prob > prev.1.final_log_prob
+          ) {
+          Some(cand)
+        } else {
+          Some(prev)
+        }
+    }
+  }
+  match best {
+    Some(res) => Ok(res)
+    None => Err(InvalidParameter("n_restarts must be positive"))
+  }
 }
 
 ///|

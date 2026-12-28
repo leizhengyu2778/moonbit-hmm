@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Production CLI contract & boundary test suite for tools/hmm.cjs (25 real subprocess checks)."""
+"""Production CLI contract & boundary test suite for tools/hmm.cjs (33 real subprocess checks)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def main() -> int:
     assert rc == 0 and "moonbit.hmm.v1" in out and "--stdin" in out and "--exclusive" in out
     checks += 1
 
-    # 2-7. validate all 6 example workloads -> exit 0 + schema
+    # 2-8. validate all 7 example workloads (incl. real-world USGS earthquakes) -> exit 0 + schema
     for fname in (
         "casino_categorical.json",
         "weather_categorical.json",
@@ -43,6 +43,7 @@ def main() -> int:
         "regime_gaussian_diag.json",
         "counts_poisson.json",
         "bimodal_gmm.json",
+        "usgs_earthquakes_poisson.json",
     ):
         rc, out, _ = run_cli(["validate", str(EX / fname)])
         assert rc == 0, f"validate failed on {fname}: {out}"
@@ -94,12 +95,13 @@ def main() -> int:
         assert rc == 0 and json.loads(out_m)["decode"]["algorithm"] == "Map"
         checks += 1
 
-        # 14-17. fit across all 4 model families -> exit 0 + audit.certified == True
+        # 14-18. fit across all 4 model families + real-world USGS earthquakes -> exit 0 + audit.certified == True
         for fname in (
             "casino_categorical.json",
             "regime_gaussian_full.json",
             "counts_poisson.json",
             "bimodal_gmm.json",
+            "usgs_earthquakes_poisson.json",
         ):
             rc, out, _ = run_cli(["fit", str(EX / fname)])
             assert rc == 0, f"fit failed on {fname}: {out}"
@@ -161,7 +163,78 @@ def main() -> int:
         assert rc == 0 and json.loads(out_u)["audit"]["certified"] is True
         checks += 1
 
-        # 23-25. Unknown command, missing file, bad sample count -> exit 2
+        # 26. causal online filter subcommand matches final smoothed posterior & valid next-state simplex
+        rc_f, out_f, _ = run_cli(["filter", str(EX / "usgs_earthquakes_poisson.json")])
+        rc_sc, out_sc, _ = run_cli(["score", str(EX / "usgs_earthquakes_poisson.json")])
+        assert rc_f == 0 and rc_sc == 0
+        f_obj = json.loads(out_f)
+        sc_obj = json.loads(out_sc)
+        assert f_obj["ok"] is True and f_obj["schema"] == "moonbit.hmm.v1"
+        assert len(f_obj["filtered"]) == 107
+        assert abs(sum(f_obj["next_state_proba"]) - 1.0) < 1e-12
+        for a, b in zip(f_obj["filtered"][-1], sc_obj["posteriors"][-1]):
+            assert abs(a - b) < 1e-12
+        checks += 1
+
+        # 27. fail-closed rejection of unknown JSON key (typo in covariance_type) -> exit 2
+        typo_json = tdp / "typo.json"
+        typo_json.write_text(
+            json.dumps({
+                "model": {
+                    "model_type": "gaussian",
+                    "covar_type": "full",
+                    "startprob": [1.0],
+                    "transmat": [[1.0]],
+                    "means": [[0.0]],
+                    "covars": [[1.0]],
+                },
+                "observations": [[0.0]],
+            }),
+            encoding="utf-8",
+        )
+        rc, out_t, _ = run_cli(["validate", str(typo_json)])
+        assert rc == 2 and json.loads(out_t)["ok"] is False
+        checks += 1
+
+        # 28. fail-closed rejection of mismatched declared n_components -> exit 2
+        dim_json = tdp / "bad_dim.json"
+        dim_json.write_text(
+            json.dumps({
+                "model": {
+                    "model_type": "categorical",
+                    "n_components": 5,
+                    "startprob": [0.5, 0.5],
+                    "transmat": [[0.8, 0.2], [0.2, 0.8]],
+                    "emissionprob": [[0.7, 0.3], [0.3, 0.7]],
+                },
+                "observations": [0, 1],
+            }),
+            encoding="utf-8",
+        )
+        rc, out_d, _ = run_cli(["validate", str(dim_json)])
+        assert rc == 2 and json.loads(out_d)["ok"] is False
+        checks += 1
+
+        # 29. fail-closed rejection of unknown fit_options.params flag -> exit 2
+        flag_json = tdp / "bad_flag.json"
+        flag_json.write_text(
+            json.dumps({
+                "model": {
+                    "model_type": "categorical",
+                    "startprob": [0.5, 0.5],
+                    "transmat": [[0.8, 0.2], [0.2, 0.8]],
+                    "emissionprob": [[0.7, 0.3], [0.3, 0.7]],
+                },
+                "observations": [0, 1],
+                "fit_options": {"params": "xyz"},
+            }),
+            encoding="utf-8",
+        )
+        rc, out_fl, _ = run_cli(["fit", str(flag_json)])
+        assert rc == 2 and json.loads(out_fl)["ok"] is False
+        checks += 1
+
+        # 30-32. Unknown command, missing file, bad sample count -> exit 2
         rc, _, _ = run_cli(["unknown_cmd", str(EX / "casino_categorical.json")])
         assert rc == 2
         checks += 1

@@ -93,9 +93,122 @@ fn expect_int(j : Json, ctx : String) -> Result[Int32, HmmError] {
           ),
         )
       }
+      if rounded < -2147483648.0 || rounded > 2147483647.0 {
+        return Err(
+          JsonSchemaError(
+            ctx + " integer out of 32-bit signed range: " + v.to_string(),
+          ),
+        )
+      }
       Ok(rounded.to_int())
     }
     _ => Err(JsonSchemaError(ctx + " must be a JSON integer"))
+  }
+}
+
+///|
+fn parse_u64_decimal_str(s : String, ctx : String) -> Result[UInt64, HmmError] {
+  if s.is_empty() {
+    return Err(JsonSchemaError(ctx + " must be a non-empty unsigned integer"))
+  }
+  let max_div10 = 1844674407370955161UL
+  let max_mod10 = 5UL
+  let mut acc = 0UL
+  for ch in s {
+    let code = ch.to_int()
+    if code < 48 || code > 57 {
+      return Err(
+        JsonSchemaError(ctx + " must be an unsigned decimal integer string"),
+      )
+    }
+    let digit = (code - 48).to_uint64()
+    if acc > max_div10 || (acc == max_div10 && digit > max_mod10) {
+      return Err(JsonSchemaError(ctx + " exceeds UInt64 range"))
+    }
+    acc = acc * 10UL + digit
+  }
+  Ok(acc)
+}
+
+///|
+fn expect_u64(j : Json, ctx : String) -> Result[UInt64, HmmError] {
+  match j {
+    Number(v, ..) => {
+      if !is_finite(v) || v < 0.0 {
+        return Err(InvalidParameter(ctx + " must be a non-negative integer"))
+      }
+      let rounded = @double.trunc(v)
+      if (v - rounded).abs() > 1.0e-9 {
+        return Err(
+          JsonSchemaError(
+            ctx + " must be an exact integer, got " + v.to_string(),
+          ),
+        )
+      }
+      if rounded > 9007199254740991.0 {
+        return Err(
+          JsonSchemaError(
+            ctx +
+            " exceeds IEEE-754 exact integer range (use decimal string for > 2^53-1)",
+          ),
+        )
+      }
+      Ok(rounded.to_uint64())
+    }
+    String(s) => parse_u64_decimal_str(s, ctx)
+    _ =>
+      Err(
+        JsonSchemaError(
+          ctx + " must be a non-negative JSON integer or decimal string",
+        ),
+      )
+  }
+}
+
+///|
+fn reject_unknown_keys(
+  obj : Map[String, Json],
+  allowed : Array[String],
+  ctx : String,
+) -> Result[Unit, HmmError] {
+  for k, _ in obj {
+    if !allowed.contains(k) {
+      return Err(JsonSchemaError(ctx + " contains unknown field '" + k + "'"))
+    }
+  }
+  Ok(())
+}
+
+///|
+fn check_optional_dim(
+  obj : Map[String, Json],
+  key : String,
+  expected : Int32,
+  ctx : String,
+) -> Result[Unit, HmmError] {
+  match obj.get(key) {
+    None | Some(Null) => Ok(())
+    Some(v) =>
+      match expect_int(v, ctx + "." + key) {
+        Err(e) => Err(e)
+        Ok(actual) =>
+          if actual != expected {
+            Err(
+              JsonSchemaError(
+                ctx +
+                "." +
+                key +
+                " (" +
+                actual.to_string() +
+                ") does not match inferred dimension (" +
+                expected.to_string() +
+                ")",
+              ),
+            )
+          } else {
+            Ok(())
+          }
+      }
   }
 }
 
@@ -334,6 +447,18 @@ pub fn CategoricalHMM::from_json_value(
     Ok(o) => o
     Err(e) => return Err(e)
   }
+  match
+    reject_unknown_keys(
+      obj,
+      [
+        "model_type", "n_components", "n_features", "startprob", "transmat", "emissionprob",
+        "emissionprob_prior", "min_prob",
+      ],
+      "CategoricalHMM",
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
   match obj.get("model_type") {
     Some(String("categorical")) | None => ()
     Some(_) =>
@@ -374,7 +499,27 @@ pub fn CategoricalHMM::from_json_value(
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  CategoricalHMM::new(sp, tm, em, emissionprob_prior=prior, min_prob=mp)
+  let model = match
+    CategoricalHMM::new(sp, tm, em, emissionprob_prior=prior, min_prob=mp) {
+    Ok(m) => m
+    Err(e) => return Err(e)
+  }
+  match
+    check_optional_dim(
+      obj,
+      "n_components",
+      model.n_components,
+      "CategoricalHMM",
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match
+    check_optional_dim(obj, "n_features", model.n_features, "CategoricalHMM") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  Ok(model)
 }
 
 ///|
@@ -426,6 +571,19 @@ pub fn GaussianHMM::from_json_value(j : Json) -> Result[GaussianHMM, HmmError] {
   let obj = match expect_object(j, "GaussianHMM") {
     Ok(o) => o
     Err(e) => return Err(e)
+  }
+  match
+    reject_unknown_keys(
+      obj,
+      [
+        "model_type", "covariance_type", "n_components", "n_features", "startprob",
+        "transmat", "means", "covars", "min_covar", "means_prior", "means_weight",
+        "covars_prior", "covars_weight",
+      ],
+      "GaussianHMM",
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
   }
   match obj.get("model_type") {
     Some(String("gaussian")) | None => ()
@@ -518,17 +676,31 @@ pub fn GaussianHMM::from_json_value(j : Json) -> Result[GaussianHMM, HmmError] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  GaussianHMM::new(
-    sp,
-    tm,
-    means,
-    covars,
-    min_covar~,
-    means_prior~,
-    means_weight~,
-    covars_prior~,
-    covars_weight~,
-  )
+  let model = match
+    GaussianHMM::new(
+      sp,
+      tm,
+      means,
+      covars,
+      min_covar~,
+      means_prior~,
+      means_weight~,
+      covars_prior~,
+      covars_weight~,
+    ) {
+    Ok(m) => m
+    Err(e) => return Err(e)
+  }
+  match
+    check_optional_dim(obj, "n_components", model.n_components, "GaussianHMM") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match check_optional_dim(obj, "n_features", model.n_features, "GaussianHMM") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  Ok(model)
 }
 
 ///|
@@ -570,6 +742,18 @@ pub fn PoissonHMM::from_json_value(j : Json) -> Result[PoissonHMM, HmmError] {
   let obj = match expect_object(j, "PoissonHMM") {
     Ok(o) => o
     Err(e) => return Err(e)
+  }
+  match
+    reject_unknown_keys(
+      obj,
+      [
+        "model_type", "n_components", "n_features", "startprob", "transmat", "lambdas",
+        "lambdas_prior", "lambdas_weight", "min_lambda",
+      ],
+      "PoissonHMM",
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
   }
   match obj.get("model_type") {
     Some(String("poisson")) | None => ()
@@ -614,14 +798,28 @@ pub fn PoissonHMM::from_json_value(j : Json) -> Result[PoissonHMM, HmmError] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  PoissonHMM::new(
-    sp,
-    tm,
-    lam,
-    lambdas_prior=lp,
-    lambdas_weight=lw,
-    min_lambda=ml,
-  )
+  let model = match
+    PoissonHMM::new(
+      sp,
+      tm,
+      lam,
+      lambdas_prior=lp,
+      lambdas_weight=lw,
+      min_lambda=ml,
+    ) {
+    Ok(m) => m
+    Err(e) => return Err(e)
+  }
+  match
+    check_optional_dim(obj, "n_components", model.n_components, "PoissonHMM") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match check_optional_dim(obj, "n_features", model.n_features, "PoissonHMM") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  Ok(model)
 }
 
 ///|
@@ -672,6 +870,18 @@ pub fn GMMHMM::from_json_value(j : Json) -> Result[GMMHMM, HmmError] {
   let obj = match expect_object(j, "GMMHMM") {
     Ok(o) => o
     Err(e) => return Err(e)
+  }
+  match
+    reject_unknown_keys(
+      obj,
+      [
+        "model_type", "covariance_type", "n_components", "n_mix", "n_features", "startprob",
+        "transmat", "weights", "means", "covars", "min_covar", "weights_prior",
+      ],
+      "GMMHMM",
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
   }
   match obj.get("model_type") {
     Some(String("gmm")) | None => ()
@@ -755,7 +965,24 @@ pub fn GMMHMM::from_json_value(j : Json) -> Result[GMMHMM, HmmError] {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  GMMHMM::new(sp, tm, weights, means, covars, min_covar~, weights_prior~)
+  let model = match
+    GMMHMM::new(sp, tm, weights, means, covars, min_covar~, weights_prior~) {
+    Ok(m) => m
+    Err(e) => return Err(e)
+  }
+  match check_optional_dim(obj, "n_components", model.n_components, "GMMHMM") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match check_optional_dim(obj, "n_mix", model.n_mix, "GMMHMM") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match check_optional_dim(obj, "n_features", model.n_features, "GMMHMM") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  Ok(model)
 }
 
 ///|
@@ -838,6 +1065,18 @@ fn parse_fit_options_json(
         Ok(o) => o
         Err(e) => return Err(e)
       }
+      match
+        reject_unknown_keys(
+          obj,
+          [
+            "n_iter", "tol", "params", "init_params", "startprob_prior", "transmat_prior",
+            "seed",
+          ],
+          "fit_options",
+        ) {
+        Err(e) => return Err(e)
+        Ok(_) => ()
+      }
       let n_iter = match get_optional_int(obj, "n_iter", 100, "fit_options") {
         Ok(x) => x
         Err(e) => return Err(e)
@@ -866,14 +1105,13 @@ fn parse_fit_options_json(
         Ok(x) => x
         Err(e) => return Err(e)
       }
-      let seed_i = match get_optional_int(obj, "seed", 42, "fit_options") {
-        Ok(x) =>
-          if x < 0 {
-            return Err(InvalidParameter("seed must be non-negative"))
-          } else {
-            x.to_uint64()
+      let seed_u64 : UInt64 = match obj.get("seed") {
+        None | Some(Null) => 42UL
+        Some(sv) =>
+          match expect_u64(sv, "fit_options.seed") {
+            Ok(x) => x
+            Err(e) => return Err(e)
           }
-        Err(e) => return Err(e)
       }
       let opts : FitOptions = {
         n_iter,
@@ -882,7 +1120,7 @@ fn parse_fit_options_json(
         init_params,
         startprob_prior: sp_prior,
         transmat_prior: tm_prior,
-        seed: seed_i,
+        seed: seed_u64,
       }
       match validate_fit_options(opts) {
         Ok(_) => Ok(opts)
@@ -904,6 +1142,18 @@ pub fn HmmWorkload::from_json_string(
   let obj = match expect_object(root, "workload") {
     Ok(o) => o
     Err(e) => return Err(e)
+  }
+  match
+    reject_unknown_keys(
+      obj,
+      [
+        "title", "model", "observations", "lengths", "algorithm", "state_labels",
+        "fit_options",
+      ],
+      "workload",
+    ) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
   }
   let title = match
     get_optional_string(obj, "title", "HMM Workload", "workload") {
@@ -1004,6 +1254,11 @@ pub fn HmmWorkload::to_json_value(self : HmmWorkload) -> Json {
     Viterbi => "viterbi"
     Map => "map"
   }
+  let seed_json : Json = if self.fit_options.seed <= 9007199254740991UL {
+    Json::number(self.fit_options.seed.to_double())
+  } else {
+    ToJson::to_json(self.fit_options.seed.to_string())
+  }
   let base : Map[String, Json] = Map([
     ("title", ToJson::to_json(self.title)),
     ("model", self.model.to_json_value()),
@@ -1019,7 +1274,7 @@ pub fn HmmWorkload::to_json_value(self : HmmWorkload) -> Json {
         "init_params": ToJson::to_json(self.fit_options.init_params),
         "startprob_prior": ToJson::to_json(self.fit_options.startprob_prior),
         "transmat_prior": ToJson::to_json(self.fit_options.transmat_prior),
-        "seed": ToJson::to_json(self.fit_options.seed.to_int()),
+        "seed": seed_json,
       },
     ),
   ])

@@ -8,13 +8,14 @@ fn main {
   let c_ll = c_rt.score(c_obs).unwrap()
   let c_vit = c_rt.decode(c_obs, algorithm=@hmm.Viterbi).unwrap()
   let c_map = c_rt.decode(c_obs, algorithm=@hmm.Map).unwrap()
-  let (_, c_hist) = c_rt
+  let (c_fit, c_hist) = c_rt
     .fit(
       c_obs,
       options=@hmm.FitOptions::default(n_iter=20, tol=1.0e-5, params="ste"),
     )
     .unwrap()
-  let c_cert = c_rt.audit(c_obs, history=c_hist).unwrap()
+  let c_filt = c_fit.filter_proba(c_obs).unwrap()
+  let c_cert = c_fit.audit(c_obs, history=c_hist).unwrap()
 
   // 2. GaussianHMM Full covariance fit & audit
   let (mkt, g_obs, _) = @hmm.benchmark_market_regimes(n_samples=100, seed=7UL)
@@ -78,6 +79,7 @@ fn main {
   )
 
   let ok = c_cert.certified &&
+    c_filt.length() == 80 &&
     g_cert.certified &&
     p_cert.certified &&
     m_cert.certified &&

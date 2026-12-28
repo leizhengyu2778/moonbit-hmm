@@ -16,12 +16,18 @@ fn xml_escape(s : String) -> String {
 
 ///|
 fn fmt2(v : Double) -> String {
+  if !is_finite(v) {
+    return if v.is_nan() { "NaN" } else if v < 0.0 { "-inf" } else { "inf" }
+  }
   let rounded = @double.round(v * 100.0) / 100.0
   rounded.to_string()
 }
 
 ///|
 fn fmt1(v : Double) -> String {
+  if !is_finite(v) {
+    return "0"
+  }
   let rounded = @double.round(v * 10.0) / 10.0
   rounded.to_string()
 }
@@ -33,7 +39,8 @@ fn state_color(idx : Int32) -> String {
     "#2563eb", "#d97706", "#059669", "#dc2626", "#7c3aed", "#0891b2", "#be185d",
     "#4f46e5",
   ]
-  palette[idx % palette.length()]
+  let safe = if idx < 0 { 0 } else { idx }
+  palette[safe % palette.length()]
 }
 
 ///|
@@ -43,7 +50,8 @@ fn state_band_color(idx : Int32) -> String {
     "#dbeafe", "#fef3c7", "#d1fae5", "#fee2e2", "#ede9fe", "#cffafe", "#fce7f3",
     "#e0e7ff",
   ]
-  palette[idx % palette.length()]
+  let safe = if idx < 0 { 0 } else { idx }
+  palette[safe % palette.length()]
 }
 
 ///|
@@ -311,13 +319,14 @@ pub fn render_hmm_svg(
       xml_escape(labels[i]) +
       "</text>\n",
     )
+    let pi_val = if i < startprob.length() { startprob[i] } else { 0.0 }
     sb.write_string(
       "<text x=\"" +
       fmt1(nx[i]) +
       "\" y=\"" +
       fmt1(ny[i] + 12.0) +
       "\" text-anchor=\"middle\" font-family=\"monospace\" font-size=\"9.5\" fill=\"#e2e8f0\">pi=" +
-      fmt2(startprob[i]) +
+      fmt2(pi_val) +
       "</text>\n",
     )
   }
@@ -343,8 +352,14 @@ pub fn render_hmm_svg(
   let plot_h = top_h - 76.0
 
   match fit_history {
-    Some(hist) if !hist.log_likelihoods.is_empty() => {
-      let pts = hist.log_likelihoods.copy()
+    Some(hist) if !hist.log_likelihoods.is_empty() &&
+      is_finite(hist.final_log_prob) => {
+      let pts : Array[Double] = []
+      for v in hist.log_likelihoods {
+        if is_finite(v) {
+          pts.push(v)
+        }
+      }
       pts.push(hist.final_log_prob)
       let status_txt = if hist.monotone {
         "EM Log-Likelihood Convergence (Monotone)"
@@ -525,11 +540,13 @@ pub fn render_hmm_svg(
     ")</text>\n",
   )
 
-  // Legend along top-right of bottom panel
+  // Legend along top-right of bottom panel (adaptive spacing to prevent title overlap)
+  let legend_avail = (bot_w * 0.45).max(160.0)
+  let legend_step = (legend_avail / nc.to_double()).min(86.0).max(48.0)
   let mut lx = pad + bot_w - 16.0
   for rev in 0..<nc {
     let i = nc - 1 - rev
-    lx -= 86.0
+    lx -= legend_step
     sb.write_string(
       "<rect x=\"" +
       fmt1(lx) +
@@ -583,25 +600,36 @@ pub fn render_hmm_svg(
       )
       run_start = run_end
     }
-    let mut min_y = obs_signal[0]
-    let mut max_y = obs_signal[0]
+    let mut min_y = @double.infinity
+    let mut max_y = @double.neg_infinity
     for v in obs_signal {
-      if v < min_y {
-        min_y = v
+      if is_finite(v) {
+        if v < min_y {
+          min_y = v
+        }
+        if v > max_y {
+          max_y = v
+        }
       }
-      if v > max_y {
-        max_y = v
-      }
+    }
+    if !is_finite(min_y) || !is_finite(max_y) {
+      min_y = 0.0
+      max_y = 1.0
     }
     let y_span = (max_y - min_y).max(1.0e-6)
     let poly = StringBuilder()
+    let mut wrote_pt = false
     for t in 0..<n_obs {
+      if !is_finite(obs_signal[t]) {
+        continue
+      }
       let px = sx0 + (t.to_double() + 0.5) * step_w
       let py = sy0 + sh_plot * (1.0 - (obs_signal[t] - min_y) / y_span)
-      if t > 0 {
+      if wrote_pt {
         poly.write_char(' ')
       }
       poly.write_string(fmt1(px) + "," + fmt1(py))
+      wrote_pt = true
     }
     sb.write_string(
       "<polyline fill=\"none\" stroke=\"#0f172a\" stroke-width=\"1.6\" points=\"" +

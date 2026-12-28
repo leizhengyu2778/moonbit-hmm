@@ -68,6 +68,9 @@ pub fn GMMHMM::new(
   if n_components <= 0 {
     return Err(InvalidDimension("n_components must be positive"))
   }
+  if transmat.length() != n_components {
+    return Err(InvalidDimension("transmat row count must equal n_components"))
+  }
   if weights.length() != n_components || means.length() != n_components {
     return Err(
       InvalidDimension("weights and means outer length must equal n_components"),
@@ -505,6 +508,41 @@ pub fn GMMHMM::predict_proba(
 }
 
 ///|
+/// Return causal online filtered state probabilities `P(z_t = i | x_0..x_t)` without
+/// future lookahead (suitable for streaming multimodal regime tracking).
+pub fn GMMHMM::filter_proba(
+  self : GMMHMM,
+  obs : Array[Array[Double]],
+  lengths? : Array[Int32],
+) -> Result[Array[Array[Double]], HmmError] {
+  match self.validate() {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let slices = match split_lengths(obs.length(), lengths) {
+    Ok(s) => s
+    Err(e) => return Err(e)
+  }
+  let filtered : Array[Array[Double]] = []
+  for sl in slices {
+    let (s, e) = sl
+    let sub = slice_float2d_obs(obs, s, e)
+    let log_em = match self.compute_log_likelihood(sub) {
+      Ok(v) => v
+      Err(err) => return Err(err)
+    }
+    let fwd = match forward_log(self.startprob, self.transmat, log_em) {
+      Ok(v) => v
+      Err(err) => return Err(err)
+    }
+    for row in compute_filtered_log(fwd.fwd_lattice) {
+      filtered.push(row)
+    }
+  }
+  Ok(filtered)
+}
+
+///|
 /// Decode optimal hidden state sequence via Viterbi (default) or MAP.
 pub fn GMMHMM::decode(
   self : GMMHMM,
@@ -885,6 +923,7 @@ pub fn GMMHMM::fit(
         }
         Full => {
           let out : Array[Array[Array[Array[Double]]]] = []
+          let diff = Array::make(nf, 0.0)
           for c in 0..<nc {
             let state_mats : Array[Array[Array[Double]]] = []
             for m in 0..<nm {
@@ -893,15 +932,22 @@ pub fn GMMHMM::fit(
                 let mat : Array[Array[Double]] = Array::makei(nf, fn(_) {
                   Array::make(nf, 0.0)
                 })
+                for t in 0..<obs.length() {
+                  let g = gamma_cm[t][c][m]
+                  let xt = obs[t]
+                  for f in 0..<nf {
+                    diff[f] = xt[f] - new_m[c][m][f]
+                  }
+                  for i in 0..<nf {
+                    let gdi = g * diff[i]
+                    for j in i..<nf {
+                      mat[i][j] += gdi * diff[j]
+                    }
+                  }
+                }
                 for i in 0..<nf {
                   for j in i..<nf {
-                    let mut acc = 0.0
-                    for t in 0..<obs.length() {
-                      acc += gamma_cm[t][c][m] *
-                        (obs[t][i] - new_m[c][m][i]) *
-                        (obs[t][j] - new_m[c][m][j])
-                    }
-                    let v = acc / denom
+                    let v = mat[i][j] / denom
                     mat[i][j] = v
                     mat[j][i] = v
                   }
@@ -926,23 +972,31 @@ pub fn GMMHMM::fit(
         }
         Tied => {
           let out : Array[Array[Array[Double]]] = []
+          let diff = Array::make(nf, 0.0)
           for c in 0..<nc {
             let denom = post_sum[c]
             if denom > 1.0e-12 {
               let mat : Array[Array[Double]] = Array::makei(nf, fn(_) {
                 Array::make(nf, 0.0)
               })
-              for i in 0..<nf {
-                for j in i..<nf {
-                  let mut acc = 0.0
-                  for t in 0..<obs.length() {
-                    for m in 0..<nm {
-                      acc += gamma_cm[t][c][m] *
-                        (obs[t][i] - new_m[c][m][i]) *
-                        (obs[t][j] - new_m[c][m][j])
+              for t in 0..<obs.length() {
+                let xt = obs[t]
+                for m in 0..<nm {
+                  let g = gamma_cm[t][c][m]
+                  for f in 0..<nf {
+                    diff[f] = xt[f] - new_m[c][m][f]
+                  }
+                  for i in 0..<nf {
+                    let gdi = g * diff[i]
+                    for j in i..<nf {
+                      mat[i][j] += gdi * diff[j]
                     }
                   }
-                  let v = acc / denom
+                }
+              }
+              for i in 0..<nf {
+                for j in i..<nf {
+                  let v = mat[i][j] / denom
                   mat[i][j] = v
                   mat[j][i] = v
                 }
@@ -997,6 +1051,52 @@ pub fn GMMHMM::fit(
     final_log_prob: final_ll,
   }
   Ok((cur, history))
+}
+
+///|
+/// Fit `GMMHMM` across `n_restarts` deterministic seeds (`options.seed + k`)
+/// and return the candidate with the highest finite log-likelihood.
+pub fn GMMHMM::fit_best(
+  self : GMMHMM,
+  obs : Array[Array[Double]],
+  lengths? : Array[Int32],
+  n_restarts~ : Int32 = 5,
+  options~ : FitOptions = FitOptions::default(
+    params="stmcw",
+    init_params="stmcw",
+  ),
+) -> Result[(GMMHMM, FitHistory), HmmError] {
+  if n_restarts <= 0 {
+    return Err(InvalidParameter("n_restarts must be positive"))
+  }
+  let mut best : (GMMHMM, FitHistory)? = None
+  for k in 0..<n_restarts {
+    let run_opts : FitOptions = {
+      ..options,
+      seed: options.seed + k.to_uint64(),
+    }
+    let cand = match self.fit(obs, lengths?, options=run_opts) {
+      Ok(res) => res
+      Err(e) => return Err(e)
+    }
+    best = match best {
+      None => Some(cand)
+      Some(prev) =>
+        if is_finite(cand.1.final_log_prob) &&
+          (
+            !is_finite(prev.1.final_log_prob) ||
+            cand.1.final_log_prob > prev.1.final_log_prob
+          ) {
+          Some(cand)
+        } else {
+          Some(prev)
+        }
+    }
+  }
+  match best {
+    Some(res) => Ok(res)
+    None => Err(InvalidParameter("n_restarts must be positive"))
+  }
 }
 
 ///|

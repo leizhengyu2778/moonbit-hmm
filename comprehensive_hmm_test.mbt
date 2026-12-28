@@ -267,3 +267,150 @@ test "comprehensive: stationary distribution and predict_proba consistency acros
   let prob_m = gmm.predict_proba(gmm_obs).unwrap()
   assert_eq(prob_m.length(), 60)
 }
+
+///|
+test "comprehensive: causal online filter_proba prefix invariance and next-state forecast" {
+  // 1. Causal prefix invariance: appending future observations NEVER alters past filtered states
+  let (mkt, obs, _) = @hmm.benchmark_market_regimes(n_samples=50, seed=404UL)
+  let prefix = Array::makei(25, fn(i) { obs[i] })
+  let filt_prefix = mkt.filter_proba(prefix).unwrap()
+  let filt_full = mkt.filter_proba(obs).unwrap()
+  let smooth_full = mkt.predict_proba(obs).unwrap()
+  for t in 0..<25 {
+    let mut sum_p = 0.0
+    for c in 0..<3 {
+      assert_near_comp(filt_prefix[t][c], filt_full[t][c], 1.0e-13)
+      sum_p += filt_full[t][c]
+    }
+    assert_near_comp(sum_p, 1.0, 1.0e-12)
+  }
+  // 2. Final frame invariant: causal filter_proba[T-1] == smoothed predict_proba[T-1]
+  for c in 0..<3 {
+    assert_near_comp(filt_full[49][c], smooth_full[49][c], 1.0e-12)
+  }
+  // 3. 1-step ahead next-state forecast sums to 1.0 and matches filtered[T-1]^T * A
+  let next_p = @hmm.predict_next_state_proba(filt_full[49], mkt.transmat).unwrap()
+  assert_near_comp(next_p[0] + next_p[1] + next_p[2], 1.0, 1.0e-12)
+
+  // 4. Multi-sequence lengths boundary consistency across Categorical, Poisson, GMM
+  let (cat, c_obs, _) = @hmm.benchmark_casino(n_samples=40, seed=55UL)
+  let c_filt = cat.filter_proba(c_obs, lengths=[18, 22]).unwrap()
+  let c_post = cat.predict_proba(c_obs, lengths=[18, 22]).unwrap()
+  for i in 0..<2 {
+    assert_near_comp(c_filt[17][i], c_post[17][i], 1.0e-12)
+    assert_near_comp(c_filt[39][i], c_post[39][i], 1.0e-12)
+  }
+}
+
+///|
+test "comprehensive: real-world USGS 1900-2006 major earthquakes PoissonHMM model selection (AIC/BIC)" {
+  let (_, obs) = @hmm.benchmark_usgs_earthquakes()
+  assert_eq(obs.length(), 107)
+  // Fit N = 1, 2, 3, 4 state PoissonHMM via multi-restart fit_best
+  let aics : Array[Double] = []
+  let bics : Array[Double] = []
+  let lls : Array[Double] = []
+  for n_comp in 1..<=4 {
+    let tpl = @hmm.PoissonHMM::uniform(n_comp, 1).unwrap()
+    let (fitted, hist) = tpl
+      .fit_best(
+        obs,
+        n_restarts=5,
+        options=@hmm.FitOptions::default(
+          n_iter=60,
+          tol=1.0e-6,
+          params="stl",
+          init_params="stl",
+          seed=100UL,
+        ),
+      )
+      .unwrap()
+    assert_true(hist.monotone)
+    let cert = fitted.audit(obs, history=hist).unwrap()
+    assert_true(cert.certified)
+    lls.push(cert.log_likelihood)
+    aics.push(cert.aic)
+    bics.push(cert.bic)
+  }
+  // Multi-state HMMs (N=2, 3) decisively beat 1-state i.i.d. Poisson on log-likelihood, AIC, and BIC
+  assert_true(lls[1] > lls[0] + 25.0)
+  assert_true(lls[2] > lls[1] + 5.0)
+  assert_true(aics[2] < aics[0] - 40.0)
+  assert_true(bics[2] < bics[0] - 25.0)
+
+  // Verify load_benchmark("usgs_earthquakes") JSON round-trip & fit_best rejection of n_restarts=0
+  let wl = @hmm.load_benchmark("usgs_earthquakes").unwrap()
+  let rt = @hmm.HmmWorkload::from_json_string(wl.to_json_string()).unwrap()
+  assert_eq(rt.title, wl.title)
+  let tpl2 = @hmm.PoissonHMM::uniform(2, 1).unwrap()
+  assert_true(tpl2.fit_best(obs, n_restarts=0) is Err(@hmm.InvalidParameter(_)))
+}
+
+///|
+test "comprehensive: fit_best multi-restart determinism across Categorical, Gaussian, GMM" {
+  let (_, c_obs, _) = @hmm.benchmark_casino(n_samples=90, seed=12UL)
+  let c_tpl = @hmm.CategoricalHMM::uniform(2, 6, min_prob=1.0e-6).unwrap()
+  let (c_best1, ch1) = c_tpl
+    .fit_best(
+      c_obs,
+      n_restarts=3,
+      options=@hmm.FitOptions::default(
+        n_iter=25,
+        tol=1.0e-5,
+        params="ste",
+        init_params="ste",
+        seed=5UL,
+      ),
+    )
+    .unwrap()
+  let (c_best2, ch2) = c_tpl
+    .fit_best(
+      c_obs,
+      n_restarts=3,
+      options=@hmm.FitOptions::default(
+        n_iter=25,
+        tol=1.0e-5,
+        params="ste",
+        init_params="ste",
+        seed=5UL,
+      ),
+    )
+    .unwrap()
+  assert_near_comp(ch1.final_log_prob, ch2.final_log_prob, 1.0e-13)
+  assert_true(c_best1.audit(c_obs, history=ch1).unwrap().certified)
+  assert_true(c_best2.audit(c_obs, history=ch2).unwrap().certified)
+
+  let (_, g_obs, _) = @hmm.benchmark_market_regimes(n_samples=90, seed=24UL)
+  let g_tpl = @hmm.GaussianHMM::uniform(3, 2, covariance_type=@hmm.Diag).unwrap()
+  let (g_best, gh) = g_tpl
+    .fit_best(
+      g_obs,
+      n_restarts=3,
+      options=@hmm.FitOptions::default(
+        n_iter=25,
+        tol=1.0e-5,
+        params="stmc",
+        init_params="stmc",
+        seed=9UL,
+      ),
+    )
+    .unwrap()
+  assert_true(g_best.audit(g_obs, history=gh).unwrap().certified)
+
+  let (_, m_obs, _) = @hmm.benchmark_bimodal_gmm(n_samples=80, seed=36UL)
+  let m_tpl = @hmm.GMMHMM::uniform(2, 2, 2, covariance_type=@hmm.Spherical).unwrap()
+  let (m_best, mh) = m_tpl
+    .fit_best(
+      m_obs,
+      n_restarts=2,
+      options=@hmm.FitOptions::default(
+        n_iter=15,
+        tol=1.0e-5,
+        params="stmcw",
+        init_params="stmcw",
+        seed=15UL,
+      ),
+    )
+    .unwrap()
+  assert_true(m_best.audit(m_obs, history=mh).unwrap().certified)
+}

@@ -15,6 +15,7 @@ fn main {
   ]
   let cat_lengths : Array[Int32] = [14, 10]
   let cat_ss = cat_model.score_samples(cat_obs, lengths=cat_lengths).unwrap()
+  let cat_filt = cat_model.filter_proba(cat_obs, lengths=cat_lengths).unwrap()
   let cat_vit = cat_model
     .decode(cat_obs, lengths=cat_lengths, algorithm=@hmm.Viterbi)
     .unwrap()
@@ -70,6 +71,7 @@ fn main {
     min_covar=1.0e-6,
   ).unwrap()
   let gf_ss = g_full.score_samples(g_obs, lengths=g_lengths).unwrap()
+  let gf_filt = g_full.filter_proba(g_obs, lengths=g_lengths).unwrap()
   let gf_vit = g_full.decode(g_obs, lengths=g_lengths).unwrap()
   let (gf_em5, gf_hist5) = g_full
     .fit(
@@ -95,6 +97,7 @@ fn main {
     min_covar=1.0e-6,
   ).unwrap()
   let gd_ss = g_diag.score_samples(g_obs, lengths=g_lengths).unwrap()
+  let gd_filt = g_diag.filter_proba(g_obs, lengths=g_lengths).unwrap()
   let gd_vit = g_diag.decode(g_obs, lengths=g_lengths).unwrap()
   let (gd_em5, gd_hist5) = g_diag
     .fit(
@@ -120,6 +123,7 @@ fn main {
     min_covar=1.0e-6,
   ).unwrap()
   let gs_ss = g_sph.score_samples(g_obs, lengths=g_lengths).unwrap()
+  let gs_filt = g_sph.filter_proba(g_obs, lengths=g_lengths).unwrap()
   let gs_vit = g_sph.decode(g_obs, lengths=g_lengths).unwrap()
   let (gs_em5, gs_hist5) = g_sph
     .fit(
@@ -145,6 +149,7 @@ fn main {
     min_covar=1.0e-6,
   ).unwrap()
   let gt_ss = g_tied.score_samples(g_obs, lengths=g_lengths).unwrap()
+  let gt_filt = g_tied.filter_proba(g_obs, lengths=g_lengths).unwrap()
   let gt_vit = g_tied.decode(g_obs, lengths=g_lengths).unwrap()
   let (gt_em5, gt_hist5) = g_tied
     .fit(
@@ -182,6 +187,7 @@ fn main {
     [20, 23],
   ]
   let p_ss = p_model.score_samples(p_obs).unwrap()
+  let p_filt = p_model.filter_proba(p_obs).unwrap()
   let p_vit = p_model.decode(p_obs).unwrap()
   let (p_em5, p_hist5) = p_model
     .fit(
@@ -196,7 +202,7 @@ fn main {
     .unwrap()
   let p_cert = p_em5.audit(p_obs, history=p_hist5).unwrap()
 
-  // 4. GMMHMM (Diag & Full covariances, 2 states x 2 mixtures x 2 features)
+  // 4. GMMHMM across ALL 4 covariance types (Full, Diag, Spherical, Tied)
   let gmm_full = @hmm.GMMHMM::new(
     [0.55, 0.45],
     [[0.85, 0.15], [0.18, 0.82]],
@@ -209,6 +215,7 @@ fn main {
     min_covar=1.0e-6,
   ).unwrap()
   let gmmf_ss = gmm_full.score_samples(g_obs, lengths=g_lengths).unwrap()
+  let gmmf_filt = gmm_full.filter_proba(g_obs, lengths=g_lengths).unwrap()
   let gmmf_vit = gmm_full.decode(g_obs, lengths=g_lengths).unwrap()
   let (gmmf_em5, gmmf_hist5) = gmm_full
     .fit(
@@ -235,6 +242,7 @@ fn main {
     min_covar=1.0e-6,
   ).unwrap()
   let gmmd_ss = gmm_diag.score_samples(g_obs, lengths=g_lengths).unwrap()
+  let gmmd_filt = gmm_diag.filter_proba(g_obs, lengths=g_lengths).unwrap()
   let gmmd_vit = gmm_diag.decode(g_obs, lengths=g_lengths).unwrap()
   let (gmmd_em5, gmmd_hist5) = gmm_diag
     .fit(
@@ -252,6 +260,81 @@ fn main {
     .audit(g_obs, lengths=g_lengths, history=gmmd_hist5)
     .unwrap()
 
+  let gmm_sph = @hmm.GMMHMM::new(
+    [0.55, 0.45],
+    [[0.85, 0.15], [0.18, 0.82]],
+    [[0.6, 0.4], [0.35, 0.65]],
+    [[[0.8, 0.3], [1.6, 1.1]], [[-1.5, -0.7], [-2.3, -1.4]]],
+    @hmm.GmmSphericalCov([[0.42, 0.38], [0.48, 0.44]]),
+    min_covar=1.0e-6,
+  ).unwrap()
+  let gmms_ss = gmm_sph.score_samples(g_obs, lengths=g_lengths).unwrap()
+  let gmms_filt = gmm_sph.filter_proba(g_obs, lengths=g_lengths).unwrap()
+  let gmms_vit = gmm_sph.decode(g_obs, lengths=g_lengths).unwrap()
+  let (gmms_em5, gmms_hist5) = gmm_sph
+    .fit(
+      g_obs,
+      lengths=g_lengths,
+      options=@hmm.FitOptions::default(
+        n_iter=5,
+        tol=0.0,
+        params="stmcw",
+        init_params="",
+      ),
+    )
+    .unwrap()
+  let gmms_cert = gmms_em5
+    .audit(g_obs, lengths=g_lengths, history=gmms_hist5)
+    .unwrap()
+
+  let gmm_tied = @hmm.GMMHMM::new(
+    [0.55, 0.45],
+    [[0.85, 0.15], [0.18, 0.82]],
+    [[0.6, 0.4], [0.35, 0.65]],
+    [[[0.8, 0.3], [1.6, 1.1]], [[-1.5, -0.7], [-2.3, -1.4]]],
+    @hmm.GmmTiedCov([
+      [[0.46, 0.08], [0.08, 0.39]],
+      [[0.52, -0.05], [-0.05, 0.44]],
+    ]),
+    min_covar=1.0e-6,
+  ).unwrap()
+  let gmmt_ss = gmm_tied.score_samples(g_obs, lengths=g_lengths).unwrap()
+  let gmmt_filt = gmm_tied.filter_proba(g_obs, lengths=g_lengths).unwrap()
+  let gmmt_vit = gmm_tied.decode(g_obs, lengths=g_lengths).unwrap()
+  let (gmmt_em5, gmmt_hist5) = gmm_tied
+    .fit(
+      g_obs,
+      lengths=g_lengths,
+      options=@hmm.FitOptions::default(
+        n_iter=5,
+        tol=0.0,
+        params="stmcw",
+        init_params="",
+      ),
+    )
+    .unwrap()
+  let gmmt_cert = gmmt_em5
+    .audit(g_obs, lengths=g_lengths, history=gmmt_hist5)
+    .unwrap()
+
+  // 5. Real-world USGS 1900-2006 Worldwide Major Earthquakes (PoissonHMM, T=107)
+  let (usgs_model, usgs_obs) = @hmm.benchmark_usgs_earthquakes()
+  let usgs_ss = usgs_model.score_samples(usgs_obs).unwrap()
+  let usgs_filt = usgs_model.filter_proba(usgs_obs).unwrap()
+  let usgs_vit = usgs_model.decode(usgs_obs).unwrap()
+  let (usgs_em10, usgs_hist10) = usgs_model
+    .fit(
+      usgs_obs,
+      options=@hmm.FitOptions::default(
+        n_iter=10,
+        tol=0.0,
+        params="stl",
+        init_params="",
+      ),
+    )
+    .unwrap()
+  let usgs_cert = usgs_em10.audit(usgs_obs, history=usgs_hist10).unwrap()
+
   let all_certified = cat_cert.certified &&
     gf_cert.certified &&
     gd_cert.certified &&
@@ -259,7 +342,10 @@ fn main {
     gt_cert.certified &&
     p_cert.certified &&
     gmmf_cert.certified &&
-    gmmd_cert.certified
+    gmmd_cert.certified &&
+    gmms_cert.certified &&
+    gmmt_cert.certified &&
+    usgs_cert.certified
 
   let out : Json = {
     "schema": ToJson::to_json("moonbit.hmm.audit_suite.v1"),
@@ -267,6 +353,7 @@ fn main {
     "categorical": {
       "initial_log_prob": ToJson::to_json(cat_ss.log_prob),
       "posteriors": ToJson::to_json(cat_ss.posteriors),
+      "filtered": ToJson::to_json(cat_filt),
       "viterbi_log_prob": ToJson::to_json(cat_vit.log_prob),
       "viterbi_states": ToJson::to_json(cat_vit.states),
       "map_score": ToJson::to_json(cat_map.log_prob),
@@ -285,6 +372,7 @@ fn main {
     "gaussian_full": {
       "initial_log_prob": ToJson::to_json(gf_ss.log_prob),
       "posteriors": ToJson::to_json(gf_ss.posteriors),
+      "filtered": ToJson::to_json(gf_filt),
       "viterbi_log_prob": ToJson::to_json(gf_vit.log_prob),
       "viterbi_states": ToJson::to_json(gf_vit.states),
       "aic": ToJson::to_json(g_full.aic(g_obs, lengths=g_lengths).unwrap()),
@@ -296,6 +384,7 @@ fn main {
     "gaussian_diag": {
       "initial_log_prob": ToJson::to_json(gd_ss.log_prob),
       "posteriors": ToJson::to_json(gd_ss.posteriors),
+      "filtered": ToJson::to_json(gd_filt),
       "viterbi_log_prob": ToJson::to_json(gd_vit.log_prob),
       "viterbi_states": ToJson::to_json(gd_vit.states),
       "aic": ToJson::to_json(g_diag.aic(g_obs, lengths=g_lengths).unwrap()),
@@ -307,6 +396,7 @@ fn main {
     "gaussian_spherical": {
       "initial_log_prob": ToJson::to_json(gs_ss.log_prob),
       "posteriors": ToJson::to_json(gs_ss.posteriors),
+      "filtered": ToJson::to_json(gs_filt),
       "viterbi_log_prob": ToJson::to_json(gs_vit.log_prob),
       "viterbi_states": ToJson::to_json(gs_vit.states),
       "aic": ToJson::to_json(g_sph.aic(g_obs, lengths=g_lengths).unwrap()),
@@ -318,6 +408,7 @@ fn main {
     "gaussian_tied": {
       "initial_log_prob": ToJson::to_json(gt_ss.log_prob),
       "posteriors": ToJson::to_json(gt_ss.posteriors),
+      "filtered": ToJson::to_json(gt_filt),
       "viterbi_log_prob": ToJson::to_json(gt_vit.log_prob),
       "viterbi_states": ToJson::to_json(gt_vit.states),
       "aic": ToJson::to_json(g_tied.aic(g_obs, lengths=g_lengths).unwrap()),
@@ -329,6 +420,7 @@ fn main {
     "poisson": {
       "initial_log_prob": ToJson::to_json(p_ss.log_prob),
       "posteriors": ToJson::to_json(p_ss.posteriors),
+      "filtered": ToJson::to_json(p_filt),
       "viterbi_log_prob": ToJson::to_json(p_vit.log_prob),
       "viterbi_states": ToJson::to_json(p_vit.states),
       "aic": ToJson::to_json(p_model.aic(p_obs).unwrap()),
@@ -340,6 +432,7 @@ fn main {
     "gmm_full": {
       "initial_log_prob": ToJson::to_json(gmmf_ss.log_prob),
       "posteriors": ToJson::to_json(gmmf_ss.posteriors),
+      "filtered": ToJson::to_json(gmmf_filt),
       "viterbi_log_prob": ToJson::to_json(gmmf_vit.log_prob),
       "viterbi_states": ToJson::to_json(gmmf_vit.states),
       "em5_history": ToJson::to_json(gmmf_hist5),
@@ -349,11 +442,44 @@ fn main {
     "gmm_diag": {
       "initial_log_prob": ToJson::to_json(gmmd_ss.log_prob),
       "posteriors": ToJson::to_json(gmmd_ss.posteriors),
+      "filtered": ToJson::to_json(gmmd_filt),
       "viterbi_log_prob": ToJson::to_json(gmmd_vit.log_prob),
       "viterbi_states": ToJson::to_json(gmmd_vit.states),
       "em5_history": ToJson::to_json(gmmd_hist5),
       "em5_model": gmmd_em5.to_json_value(),
       "audit": ToJson::to_json(gmmd_cert),
+    },
+    "gmm_spherical": {
+      "initial_log_prob": ToJson::to_json(gmms_ss.log_prob),
+      "posteriors": ToJson::to_json(gmms_ss.posteriors),
+      "filtered": ToJson::to_json(gmms_filt),
+      "viterbi_log_prob": ToJson::to_json(gmms_vit.log_prob),
+      "viterbi_states": ToJson::to_json(gmms_vit.states),
+      "em5_history": ToJson::to_json(gmms_hist5),
+      "em5_model": gmms_em5.to_json_value(),
+      "audit": ToJson::to_json(gmms_cert),
+    },
+    "gmm_tied": {
+      "initial_log_prob": ToJson::to_json(gmmt_ss.log_prob),
+      "posteriors": ToJson::to_json(gmmt_ss.posteriors),
+      "filtered": ToJson::to_json(gmmt_filt),
+      "viterbi_log_prob": ToJson::to_json(gmmt_vit.log_prob),
+      "viterbi_states": ToJson::to_json(gmmt_vit.states),
+      "em5_history": ToJson::to_json(gmmt_hist5),
+      "em5_model": gmmt_em5.to_json_value(),
+      "audit": ToJson::to_json(gmmt_cert),
+    },
+    "usgs_earthquakes": {
+      "initial_log_prob": ToJson::to_json(usgs_ss.log_prob),
+      "posteriors": ToJson::to_json(usgs_ss.posteriors),
+      "filtered": ToJson::to_json(usgs_filt),
+      "viterbi_log_prob": ToJson::to_json(usgs_vit.log_prob),
+      "viterbi_states": ToJson::to_json(usgs_vit.states),
+      "aic": ToJson::to_json(usgs_model.aic(usgs_obs).unwrap()),
+      "bic": ToJson::to_json(usgs_model.bic(usgs_obs).unwrap()),
+      "em5_history": ToJson::to_json(usgs_hist10),
+      "em5_model": usgs_em10.to_json_value(),
+      "audit": ToJson::to_json(usgs_cert),
     },
   }
   println(out.stringify())

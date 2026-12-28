@@ -53,8 +53,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Benchmark & Example Data Provenance
 -------------------------------------------------------------------------------
 
-All example JSON datasets in `examples/` and built-in benchmark generators in
-`benchmarks.mbt` (Occasionally Dishonest Casino, Weather-Activity, 3-Regime
-Financial Market Switching, Server Arrival Counts, and Bimodal Sensor GMM) are
-original synthetic parameter sets authored for `moonbit-hmm` under Apache-2.0.
-No external dataset archives or third-party copyrighted test data are copied.
+1. Original Synthetic Workloads (Apache-2.0):
+   `examples/casino_categorical.json`, `examples/weather_categorical.json`,
+   `examples/regime_gaussian_full.json`, `examples/regime_gaussian_diag.json`,
+   `examples/counts_poisson.json`, `examples/bimodal_gmm.json`, and the
+   synthetic generators in `benchmarks.mbt` are original parameter sets
+   authored for `moonbit-hmm` under Apache-2.0.
+
+2. Public-Domain Scientific Dataset (17 U.S.C. § 105):
+   `examples/usgs_earthquakes_poisson.json` and `benchmark_usgs_earthquakes()`
+   contain the annual worldwide counts of magnitude >= 7.0 earthquakes from
+   1900 to 2006 (T = 107) compiled by the U.S. Geological Survey
+   (`https://earthquake.usgs.gov/`), a U.S. Federal Government observational
+   record in the public domain under 17 U.S.C. § 105 (canonical benchmark in
+   Zucchini, MacDonald & Langrock, "Hidden Markov Models for Time Series", Ch. 1,
+   and `hmmlearn`'s PoissonHMM tutorial).
+
+No third-party copyrighted dataset archives or upstream source code are copied.

@@ -129,6 +129,9 @@ pub fn GaussianHMM::new(
   if n_components <= 0 {
     return Err(InvalidDimension("n_components must be positive"))
   }
+  if transmat.length() != n_components {
+    return Err(InvalidDimension("transmat row count must equal n_components"))
+  }
   if means.length() != n_components {
     return Err(InvalidDimension("means row count must equal n_components"))
   }
@@ -515,6 +518,41 @@ pub fn GaussianHMM::predict_proba(
 }
 
 ///|
+/// Return causal online filtered state probabilities `P(z_t = i | x_0..x_t)` without
+/// future lookahead (suitable for streaming/edge regime estimation).
+pub fn GaussianHMM::filter_proba(
+  self : GaussianHMM,
+  obs : Array[Array[Double]],
+  lengths? : Array[Int32],
+) -> Result[Array[Array[Double]], HmmError] {
+  match self.validate() {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let slices = match split_lengths(obs.length(), lengths) {
+    Ok(s) => s
+    Err(e) => return Err(e)
+  }
+  let filtered : Array[Array[Double]] = []
+  for sl in slices {
+    let (s, e) = sl
+    let sub = slice_float2d_obs(obs, s, e)
+    let log_em = match self.compute_log_likelihood(sub) {
+      Ok(v) => v
+      Err(err) => return Err(err)
+    }
+    let fwd = match forward_log(self.startprob, self.transmat, log_em) {
+      Ok(v) => v
+      Err(err) => return Err(err)
+    }
+    for row in compute_filtered_log(fwd.fwd_lattice) {
+      filtered.push(row)
+    }
+  }
+  Ok(filtered)
+}
+
+///|
 /// Decode optimal hidden state sequence via Viterbi (default) or MAP.
 pub fn GaussianHMM::decode(
   self : GaussianHMM,
@@ -794,6 +832,7 @@ pub fn GaussianHMM::fit(
         Full => {
           let cvweight = (cur.covars_weight - nf.to_double()).max(0.0)
           let mats : Array[Array[Array[Double]]] = []
+          let diff = Array::make(nf, 0.0)
           for c in 0..<nc {
             let denom = (cvweight + post_sum[c]).max(1.0e-5)
             let mat : Array[Array[Double]] = Array::makei(nf, fn(_) {
@@ -803,14 +842,26 @@ pub fn GaussianHMM::fit(
               let mdi = new_m[c][i] - cur.means_prior
               for j in i..<nf {
                 let mdj = new_m[c][j] - cur.means_prior
-                let mut acc = cur.means_weight * mdi * mdj
-                for t in 0..<obs.length() {
-                  acc += all_posts[t][c] *
-                    (obs[t][i] - new_m[c][i]) *
-                    (obs[t][j] - new_m[c][j])
-                }
                 let prior_term = if i == j { cur.covars_prior } else { 0.0 }
-                let v = (prior_term + acc) / denom
+                mat[i][j] = prior_term + cur.means_weight * mdi * mdj
+              }
+            }
+            for t in 0..<obs.length() {
+              let g = all_posts[t][c]
+              let xt = obs[t]
+              for f in 0..<nf {
+                diff[f] = xt[f] - new_m[c][f]
+              }
+              for i in 0..<nf {
+                let gdi = g * diff[i]
+                for j in i..<nf {
+                  mat[i][j] += gdi * diff[j]
+                }
+              }
+            }
+            for i in 0..<nf {
+              for j in i..<nf {
+                let v = mat[i][j] / denom
                 mat[i][j] = v
                 mat[j][i] = v
               }
@@ -829,21 +880,35 @@ pub fn GaussianHMM::fit(
           let mat : Array[Array[Double]] = Array::makei(nf, fn(_) {
             Array::make(nf, 0.0)
           })
+          let diff = Array::make(nf, 0.0)
           for i in 0..<nf {
-            for j in i..<nf {
-              let mut acc = 0.0
-              for c in 0..<nc {
-                let mdi = new_m[c][i] - cur.means_prior
+            mat[i][i] = cur.covars_prior
+          }
+          for c in 0..<nc {
+            for i in 0..<nf {
+              let mdi = new_m[c][i] - cur.means_prior
+              for j in i..<nf {
                 let mdj = new_m[c][j] - cur.means_prior
-                acc += cur.means_weight * mdi * mdj
-                for t in 0..<obs.length() {
-                  acc += all_posts[t][c] *
-                    (obs[t][i] - new_m[c][i]) *
-                    (obs[t][j] - new_m[c][j])
+                mat[i][j] += cur.means_weight * mdi * mdj
+              }
+            }
+            for t in 0..<obs.length() {
+              let g = all_posts[t][c]
+              let xt = obs[t]
+              for f in 0..<nf {
+                diff[f] = xt[f] - new_m[c][f]
+              }
+              for i in 0..<nf {
+                let gdi = g * diff[i]
+                for j in i..<nf {
+                  mat[i][j] += gdi * diff[j]
                 }
               }
-              let prior_term = if i == j { cur.covars_prior } else { 0.0 }
-              let v = (prior_term + acc) / denom
+            }
+          }
+          for i in 0..<nf {
+            for j in i..<nf {
+              let v = mat[i][j] / denom
               mat[i][j] = v
               mat[j][i] = v
             }
@@ -883,6 +948,49 @@ pub fn GaussianHMM::fit(
     final_log_prob: final_ll,
   }
   Ok((cur, history))
+}
+
+///|
+/// Fit `GaussianHMM` across `n_restarts` deterministic seeds (`options.seed + k`)
+/// and return the candidate with the highest finite log-likelihood.
+pub fn GaussianHMM::fit_best(
+  self : GaussianHMM,
+  obs : Array[Array[Double]],
+  lengths? : Array[Int32],
+  n_restarts~ : Int32 = 5,
+  options~ : FitOptions = FitOptions::default(params="stmc", init_params="stmc"),
+) -> Result[(GaussianHMM, FitHistory), HmmError] {
+  if n_restarts <= 0 {
+    return Err(InvalidParameter("n_restarts must be positive"))
+  }
+  let mut best : (GaussianHMM, FitHistory)? = None
+  for k in 0..<n_restarts {
+    let run_opts : FitOptions = {
+      ..options,
+      seed: options.seed + k.to_uint64(),
+    }
+    let cand = match self.fit(obs, lengths?, options=run_opts) {
+      Ok(res) => res
+      Err(e) => return Err(e)
+    }
+    best = match best {
+      None => Some(cand)
+      Some(prev) =>
+        if is_finite(cand.1.final_log_prob) &&
+          (
+            !is_finite(prev.1.final_log_prob) ||
+            cand.1.final_log_prob > prev.1.final_log_prob
+          ) {
+          Some(cand)
+        } else {
+          Some(prev)
+        }
+    }
+  }
+  match best {
+    Some(res) => Ok(res)
+    None => Err(InvalidParameter("n_restarts must be positive"))
+  }
 }
 
 ///|

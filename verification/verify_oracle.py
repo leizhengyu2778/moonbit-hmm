@@ -6,15 +6,16 @@ for `moonport/hmm` (`moonbit-hmm`).
 
 Verifies:
 1. Byte-for-byte OSI Apache-2.0 LICENSE integrity (SHA-256) and upstream hmmlearn NOTICE.
-2. Exact 3-backend parity (JS, Wasm-GC, Native release binaries) across all 8 model
+2. Exact 3-backend parity (JS, Wasm-GC, Native release binaries) across all 11 model
    configurations in `cmd/audit_suite`:
-     - CategoricalHMM (multi-sequence lengths, Viterbi, MAP, stationary, AIC/BIC, 5-step EM)
-     - GaussianHMM (Full, Diag, Spherical, Tied; multi-sequence lengths, 5-step EM)
-     - PoissonHMM (2D counts incl. k > 20 Lanczos lgamma, 5-step EM)
-     - GMMHMM (Full & Diag, 2 states x 2 mixtures x 2D, multi-sequence lengths, 5-step EM)
+     - CategoricalHMM (multi-sequence lengths, Viterbi, MAP, causal filter, stationary, AIC/BIC, 5-step EM)
+     - GaussianHMM (Full, Diag, Spherical, Tied; multi-sequence lengths, causal filter, 5-step EM)
+     - PoissonHMM (2D counts incl. k > 20 Lanczos lgamma, causal filter, 5-step EM)
+     - GMMHMM (ALL 4 covariances: Full, Diag, Spherical, Tied; 2 states x 2 mixtures x 2D, lengths, 5-step EM)
+     - Real-World USGS Worldwide Major Earthquakes (1900-2006, T=107, 3-state PoissonHMM, 10-step EM)
 3. Independent clean-room NumPy/SciPy HMM reference implementation head-to-head against
-   MoonBit outputs (log-likelihoods, posteriors, Viterbi, MAP, stationary, AIC/BIC, and
-   5-step Baum-Welch EM parameter recovery to < 1e-10).
+   MoonBit outputs (log-likelihoods, posteriors, causal filtered probabilities, Viterbi, MAP,
+   stationary, AIC/BIC, and Baum-Welch EM parameter recovery to < 1e-10).
 4. Automatic head-to-head differential check against real upstream `hmmlearn.hmm`
    whenever `hmmlearn` is installed (enabled automatically in GitHub Actions CI).
 """
@@ -77,7 +78,7 @@ def split_seqs(x: np.ndarray, lengths: List[int] | None) -> List[np.ndarray]:
 
 def py_forward_backward(
     startprob: np.ndarray, transmat: np.ndarray, log_em: np.ndarray
-) -> Tuple[float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+) -> Tuple[float, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     t_len, n = log_em.shape
     log_s = safe_log(startprob)
     log_a = safe_log(transmat)
@@ -88,6 +89,9 @@ def py_forward_backward(
         for j in range(n):
             fwd[t, j] = special.logsumexp(fwd[t - 1] + log_a[:, j]) + log_em[t, j]
     ll = float(special.logsumexp(fwd[-1]))
+
+    log_filt = fwd - special.logsumexp(fwd, axis=1, keepdims=True)
+    filtered = np.exp(log_filt)
 
     bwd = np.zeros((t_len, n), dtype=np.float64)
     for t in range(t_len - 2, -1, -1):
@@ -102,7 +106,7 @@ def py_forward_backward(
     for t in range(t_len - 1):
         log_xi = fwd[t, :, None] + log_a + log_em[t + 1, None, :] + bwd[t + 1, None, :] - ll
         xi_sum += np.exp(log_xi)
-    return ll, fwd, bwd, gamma, xi_sum
+    return ll, fwd, bwd, gamma, filtered, xi_sum
 
 
 def py_viterbi(
@@ -163,7 +167,7 @@ def py_eval_and_em(
                     raise ValueError(cov_type)
                 out[:, c] = stats.multivariate_normal.logpdf(sub, mean=means[c], cov=cov)
             return out
-        if kind == "poisson":
+        if kind in ("poisson", "usgs_earthquakes"):
             lam = p["lambdas"]
             out = np.empty((len(sub), nc), dtype=np.float64)
             for c in range(nc):
@@ -175,11 +179,21 @@ def py_eval_and_em(
             means = p["means"]
             covars = p["covars"]
             nm = w.shape[1]
+            d = means.shape[2]
             out = np.empty((len(sub), nc), dtype=np.float64)
             for c in range(nc):
                 comp_lp = np.empty((len(sub), nm), dtype=np.float64)
                 for m in range(nm):
-                    cov = covars[c][m] if cov_type == "full" else np.diag(covars[c][m])
+                    if cov_type == "full":
+                        cov = covars[c][m]
+                    elif cov_type == "diag":
+                        cov = np.diag(covars[c][m])
+                    elif cov_type == "spherical":
+                        cov = covars[c][m] * np.eye(d)
+                    elif cov_type == "tied":
+                        cov = covars[c]
+                    else:
+                        raise ValueError(cov_type)
                     comp_lp[:, m] = np.log(w[c, m]) + stats.multivariate_normal.logpdf(
                         sub, mean=means[c, m], cov=cov
                     )
@@ -193,21 +207,24 @@ def py_eval_and_em(
     seqs = split_seqs(obs, lengths)
     init_ll = 0.0
     init_posts = []
+    init_filts = []
     vit_ll = 0.0
     vit_states: List[int] = []
     map_score = 0.0
     map_states: List[int] = []
     for sub in seqs:
         lem = frame_loglik(sub, cur)
-        ll, _, _, post, _ = py_forward_backward(cur["startprob"], cur["transmat"], lem)
+        ll, _, _, post, filt, _ = py_forward_backward(cur["startprob"], cur["transmat"], lem)
         init_ll += ll
         init_posts.append(post)
+        init_filts.append(filt)
         vll, vst = py_viterbi(cur["startprob"], cur["transmat"], lem)
         vit_ll += vll
         vit_states.extend(vst)
         map_score += float(np.max(post, axis=1).sum())
         map_states.extend(int(i) for i in np.argmax(post, axis=1))
     init_post_all = np.vstack(init_posts)
+    init_filt_all = np.vstack(init_filts)
 
     # Exact stationary distribution via scipy.linalg.eig
     eigvals, eigvecs = linalg.eig(cur["transmat"].T)
@@ -224,7 +241,7 @@ def py_eval_and_em(
         iter_ll = 0.0
         for sub in seqs:
             lem = frame_loglik(sub, cur)
-            ll, _, _, post, xi_s = py_forward_backward(cur["startprob"], cur["transmat"], lem)
+            ll, _, _, post, _, xi_s = py_forward_backward(cur["startprob"], cur["transmat"], lem)
             iter_ll += ll
             s_acc += post[0]
             t_acc += xi_s
@@ -271,7 +288,7 @@ def py_eval_and_em(
                     diff = obs - new_m[c]
                     covs[c] = (gamma_all[:, c, None] * (diff ** 2)).sum() / (obs.shape[1] * post_sum[c])
                 cur["covars"] = covs
-        elif kind == "poisson":
+        elif kind in ("poisson", "usgs_earthquakes"):
             cur["lambdas"] = (gamma_all.T @ obs) / post_sum[:, None]
         elif kind.startswith("gmm_"):
             cov_type = kind.split("_")[1]
@@ -282,7 +299,16 @@ def py_eval_and_em(
             for c in range(nc):
                 comp_lp = np.empty((len(obs), nm))
                 for m in range(nm):
-                    cov = cur["covars"][c][m] if cov_type == "full" else np.diag(cur["covars"][c][m])
+                    if cov_type == "full":
+                        cov = cur["covars"][c][m]
+                    elif cov_type == "diag":
+                        cov = np.diag(cur["covars"][c][m])
+                    elif cov_type == "spherical":
+                        cov = cur["covars"][c][m] * np.eye(nf)
+                    elif cov_type == "tied":
+                        cov = cur["covars"][c]
+                    else:
+                        raise ValueError(cov_type)
                     comp_lp[:, m] = np.log(cur["weights"][c, m]) + stats.multivariate_normal.logpdf(
                         obs, mean=cur["means"][c, m], cov=cov
                     )
@@ -306,16 +332,33 @@ def py_eval_and_em(
                         diff = obs - new_m[c, m]
                         covs[c, m] = (gamma_cm[:, c, m, None] * (diff ** 2)).sum(axis=0) / pm_sum[c, m]
                 cur["covars"] = covs
+            elif cov_type == "spherical":
+                covs = np.empty((nc, nm))
+                for c in range(nc):
+                    for m in range(nm):
+                        diff = obs - new_m[c, m]
+                        covs[c, m] = (gamma_cm[:, c, m, None] * (diff ** 2)).sum() / (nf * pm_sum[c, m])
+                cur["covars"] = covs
+            elif cov_type == "tied":
+                covs = np.empty((nc, nf, nf))
+                for c in range(nc):
+                    acc = np.zeros((nf, nf))
+                    for m in range(nm):
+                        diff = obs - new_m[c, m]
+                        acc += (diff.T * gamma_cm[:, c, m]) @ diff
+                    covs[c] = acc / post_sum[c]
+                cur["covars"] = covs
 
     final_ll = 0.0
     for sub in seqs:
         lem = frame_loglik(sub, cur)
-        ll, _, _, _, _ = py_forward_backward(cur["startprob"], cur["transmat"], lem)
+        ll, _, _, _, _, _ = py_forward_backward(cur["startprob"], cur["transmat"], lem)
         final_ll += ll
 
     return {
         "initial_log_prob": init_ll,
         "posteriors": init_post_all,
+        "filtered": init_filt_all,
         "viterbi_log_prob": vit_ll,
         "viterbi_states": vit_states,
         "map_score": map_score,
@@ -362,6 +405,9 @@ def check_3_backend_parity(outputs: Dict[str, Dict[str, Any]]) -> Dict[str, floa
         "poisson",
         "gmm_full",
         "gmm_diag",
+        "gmm_spherical",
+        "gmm_tied",
+        "usgs_earthquakes",
     ]
     base = outputs["js"]
     drifts: Dict[str, float] = {}
@@ -373,6 +419,7 @@ def check_3_backend_parity(outputs: Dict[str, Dict[str, Any]]) -> Dict[str, floa
             assert cur["viterbi_states"] == ref["viterbi_states"], f"viterbi_states drift on {k}/{t}"
             max_d = max(max_d, abs(cur["initial_log_prob"] - ref["initial_log_prob"]))
             max_d = max(max_d, max_abs_diff(cur["posteriors"], ref["posteriors"]))
+            max_d = max(max_d, max_abs_diff(cur["filtered"], ref["filtered"]))
             max_d = max(max_d, abs(cur["viterbi_log_prob"] - ref["viterbi_log_prob"]))
             max_d = max(max_d, max_abs_diff(cur["em5_history"]["log_likelihoods"], ref["em5_history"]["log_likelihoods"]))
             max_d = max(max_d, abs(cur["em5_history"]["final_log_prob"] - ref["em5_history"]["final_log_prob"]))
@@ -506,6 +553,51 @@ def build_cases():
             [10, 6],
             None,
         ),
+        "gmm_spherical": (
+            {
+                "startprob": [0.55, 0.45],
+                "transmat": [[0.85, 0.15], [0.18, 0.82]],
+                "weights": [[0.6, 0.4], [0.35, 0.65]],
+                "means": [[[0.8, 0.3], [1.6, 1.1]], [[-1.5, -0.7], [-2.3, -1.4]]],
+                "covars": [[0.42, 0.38], [0.48, 0.44]],
+            },
+            g_obs,
+            [10, 6],
+            None,
+        ),
+        "gmm_tied": (
+            {
+                "startprob": [0.55, 0.45],
+                "transmat": [[0.85, 0.15], [0.18, 0.82]],
+                "weights": [[0.6, 0.4], [0.35, 0.65]],
+                "means": [[[0.8, 0.3], [1.6, 1.1]], [[-1.5, -0.7], [-2.3, -1.4]]],
+                "covars": [[[0.46, 0.08], [0.08, 0.39]], [[0.52, -0.05], [-0.05, 0.44]]],
+            },
+            g_obs,
+            [10, 6],
+            None,
+        ),
+        "usgs_earthquakes": (
+            {
+                "startprob": [0.5, 0.3, 0.2],
+                "transmat": [[0.85, 0.12, 0.03], [0.10, 0.80, 0.10], [0.05, 0.15, 0.80]],
+                "lambdas": [[13.0], [20.0], [30.0]],
+            },
+            np.array(
+                [
+                    13, 14, 8, 10, 16, 26, 32, 27, 18, 32, 36, 24, 22, 23, 22, 18,
+                    25, 21, 21, 14, 8, 11, 14, 23, 18, 17, 19, 20, 22, 19, 13, 26,
+                    13, 14, 22, 24, 21, 22, 26, 21, 23, 24, 27, 41, 31, 27, 35, 26,
+                    28, 36, 39, 21, 17, 22, 17, 19, 15, 34, 10, 15, 22, 18, 15, 20,
+                    15, 22, 19, 16, 30, 27, 29, 23, 20, 16, 21, 21, 25, 16, 18, 15,
+                    18, 14, 10, 15, 8, 15, 6, 11, 8, 7, 18, 16, 13, 12, 13, 20,
+                    15, 16, 12, 18, 15, 16, 13, 15, 16, 11, 11,
+                ],
+                dtype=np.int64,
+            ).reshape(-1, 1),
+            None,
+            2 + 6 + 3,
+        ),
     }
 
 
@@ -604,8 +696,8 @@ def verify_against_upstream_hmmlearn(mb_data: Dict[str, Any], cases: Dict[str, A
     max_up_em = max(max_up_em, d_em)
     print(f"  PASS hmmlearn PoissonHMM        | dLL={d_ll:.3e} dPost={d_post:.3e} dEM5_LL={d_em:.3e} dAIC={d_aic:.3e}")
 
-    # 4. GMMHMM (Full & Diag inference + Viterbi exact parity)
-    for ct in ("full", "diag"):
+    # 4. GMMHMM (ALL 4 covariance types: Full, Diag, Spherical, Tied inference + Viterbi exact parity)
+    for ct in ("full", "diag", "spherical", "tied"):
         key = f"gmm_{ct}"
         p, obs, lengths, _ = cases[key]
         m = hl.GMMHMM(n_components=2, n_mix=2, covariance_type=ct, init_params="")
@@ -623,7 +715,28 @@ def verify_against_upstream_hmmlearn(mb_data: Dict[str, Any], cases: Dict[str, A
         assert vst.tolist() == mb["viterbi_states"]
         assert max(d_ll, d_post, d_vll) < 1e-10
         max_up_ll = max(max_up_ll, d_ll)
-        print(f"  PASS hmmlearn GMMHMM({ct:4s})      | dLL={d_ll:.3e} dPost={d_post:.3e} dVitLL={d_vll:.3e}")
+        print(f"  PASS hmmlearn GMMHMM({ct:9s}) | dLL={d_ll:.3e} dPost={d_post:.3e} dVitLL={d_vll:.3e}")
+
+    # 5. Real-world USGS 1900-2006 Earthquakes PoissonHMM (10-step EM + AIC/BIC + Viterbi)
+    p, obs, _, _ = cases["usgs_earthquakes"]
+    m = hl.PoissonHMM(n_components=3, init_params="", params="stl", n_iter=10, tol=0.0)
+    m.startprob_ = np.array(p["startprob"])
+    m.transmat_ = np.array(p["transmat"])
+    m.lambdas_ = np.array(p["lambdas"])
+    ll, post = m.score_samples(obs)
+    vll, vst = m.decode(obs, algorithm="viterbi")
+    mb = mb_data["usgs_earthquakes"]
+    d_ll = abs(ll - mb["initial_log_prob"])
+    d_post = max_abs_diff(post, mb["posteriors"])
+    d_aic = abs(m.aic(obs) - mb["aic"])
+    d_bic = abs(m.bic(obs) - mb["bic"])
+    assert vst.tolist() == mb["viterbi_states"]
+    m.fit(obs)
+    d_em = abs(m.score(obs) - mb["em5_history"]["final_log_prob"])
+    assert max(d_ll, d_post, d_aic, d_bic, d_em) < 1e-10
+    max_up_ll = max(max_up_ll, d_ll)
+    max_up_em = max(max_up_em, d_em)
+    print(f"  PASS hmmlearn USGS Earthquakes  | dLL={d_ll:.3e} dPost={d_post:.3e} dEM10_LL={d_em:.3e} dAIC={d_aic:.3e}")
 
     print(f"PASS Upstream hmmlearn differential suite passed (max dLL={max_up_ll:.3e}, max dEM5_LL={max_up_em:.3e})")
 
@@ -646,13 +759,19 @@ def main() -> int:
     global_max_drift = max(drifts.values())
 
     for key, (params, obs, lengths, n_free) in cases.items():
-        py_res = py_eval_and_em(key, params, obs, lengths, n_iter=5)
+        n_em = 10 if key == "usgs_earthquakes" else 5
+        py_res = py_eval_and_em(key, params, obs, lengths, n_iter=n_em)
         mb = mb_ref[key]
 
         d_ll = abs(py_res["initial_log_prob"] - mb["initial_log_prob"])
         d_post = max_abs_diff(py_res["posteriors"], mb["posteriors"])
+        d_filt = max_abs_diff(py_res["filtered"], mb["filtered"])
         d_vll = abs(py_res["viterbi_log_prob"] - mb["viterbi_log_prob"])
         assert py_res["viterbi_states"] == mb["viterbi_states"], f"Viterbi state mismatch on {key}"
+        assert d_filt < 1e-11, f"Causal filter mismatch on {key}: {d_filt}"
+        assert max_abs_diff(mb["filtered"][-1], mb["posteriors"][-1]) < 1e-12, (
+            f"Final-frame filter != posterior on {key}"
+        )
 
         if key == "categorical":
             assert py_res["map_states"] == mb["map_states"]
@@ -667,8 +786,8 @@ def main() -> int:
 
         mb_lls = mb["em5_history"]["log_likelihoods"]
         k_steps = len(mb_lls)
-        assert 1 <= k_steps <= 5
-        if k_steps < 5:
+        assert 1 <= k_steps <= n_em
+        if k_steps < n_em:
             assert mb["em5_history"]["converged"] is True, f"Stopped early without converged=True on {key}"
             assert abs(py_res["em5_lls"][k_steps - 1] - py_res["em5_final_ll"]) < 1e-10
         d_em_trace = max_abs_diff(py_res["em5_lls"][:k_steps], mb_lls)
@@ -687,7 +806,7 @@ def main() -> int:
                 max_abs_diff(py_res["fitted"]["means"], mb["em5_model"]["means"]),
                 max_abs_diff(py_res["fitted"]["covars"], mb["em5_model"]["covars"]),
             )
-        elif key == "poisson":
+        elif key in ("poisson", "usgs_earthquakes"):
             d_param = max(d_param, max_abs_diff(py_res["fitted"]["lambdas"], mb["em5_model"]["lambdas"]))
         elif key.startswith("gmm_"):
             d_param = max(
@@ -697,14 +816,14 @@ def main() -> int:
                 max_abs_diff(py_res["fitted"]["covars"], mb["em5_model"]["covars"]),
             )
 
-        assert max(d_ll, d_post, d_vll, d_em, d_param) < 1e-10, (
-            f"Oracle tolerance exceeded on {key}: dLL={d_ll}, dPost={d_post}, dVLL={d_vll}, dEM={d_em}, dParam={d_param}"
+        assert max(d_ll, d_post, d_filt, d_vll, d_em, d_param) < 1e-10, (
+            f"Oracle tolerance exceeded on {key}: dLL={d_ll}, dPost={d_post}, dFilt={d_filt}, dVLL={d_vll}, dEM={d_em}, dParam={d_param}"
         )
-        global_max_err = max(global_max_err, d_ll, d_post, d_vll, d_em, d_param)
-        print(f"{key:20s} | {d_ll:10.3e} | {d_post:10.3e} | {d_em:10.3e} | {d_param:10.3e} | {drifts[key]:10.3e}")
+        global_max_err = max(global_max_err, d_ll, d_post, d_filt, d_vll, d_em, d_param)
+        print(f"{key:20s} | {d_ll:10.3e} | {max(d_post, d_filt):10.3e} | {d_em:10.3e} | {d_param:10.3e} | {drifts[key]:10.3e}")
 
     print(
-        f"\nPASS All 8 model configurations verified against independent NumPy/SciPy oracle "
+        f"\nPASS All {len(cases)} model configurations verified against independent NumPy/SciPy oracle "
         f"(global max error={global_max_err:.3e}, max 3-backend drift={global_max_drift:.3e})"
     )
 

@@ -134,3 +134,40 @@ test "readme gmm hmm bimodal switching and offline svg dashboard" {
   assert_true(svg.contains("AUDIT CERTIFIED"))
 }
 ```
+
+## 5. Real-World USGS Earthquakes (1900–2006): Multi-Restart `fit_best`, BIC Model Selection & Causal Online Filtering
+
+```mbt check
+///|
+test "readme usgs earthquakes model selection and causal online filtering" {
+  let (_, obs) = @hmm.benchmark_usgs_earthquakes()
+  assert_eq(obs.length(), 107)
+  let (m1, _) = @hmm.PoissonHMM::uniform(1, 1)
+    .unwrap()
+    .fit_best(obs, n_restarts=2)
+    .unwrap()
+  let (m3, hist3) = @hmm.PoissonHMM::uniform(3, 1)
+    .unwrap()
+    .fit_best(
+      obs,
+      n_restarts=4,
+      options=@hmm.FitOptions::default(
+        n_iter=60,
+        tol=1.0e-6,
+        params="stl",
+        init_params="stl",
+        seed=100UL,
+      ),
+    )
+    .unwrap()
+  assert_true(m3.bic(obs).unwrap() < m1.bic(obs).unwrap() - 25.0)
+  assert_true(m3.audit(obs, history=hist3).unwrap().certified)
+
+  // Causal online filtering P(z_t | x_0..x_t) & 1-step-ahead regime forecast
+  let filtered = m3.filter_proba(obs).unwrap()
+  let next_state = @hmm.predict_next_state_proba(filtered[106], m3.transmat).unwrap()
+  assert_true(
+    (next_state[0] + next_state[1] + next_state[2] - 1.0).abs() < 1.0e-12,
+  )
+}
+```

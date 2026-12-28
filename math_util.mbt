@@ -310,10 +310,28 @@ pub fn log_mvn_density_diag(
     return Err(InvalidDimension("means must be non-empty"))
   }
   let n_feat = means[0].length()
+  if n_feat == 0 {
+    return Err(InvalidDimension("means feature dimension must be positive"))
+  }
+  if covars.length() != n_comp {
+    return Err(
+      InvalidDimension("diag covars row count must equal means row count"),
+    )
+  }
   let log_2pi = @math.ln(2.0 * @math.PI)
   let tiny = 1.0e-300
   let log_det_c = Array::make(n_comp, 0.0)
   for c in 0..<n_comp {
+    if means[c].length() != n_feat {
+      return Err(
+        InvalidDimension("means row length must equal feature dimension"),
+      )
+    }
+    if covars[c].length() != n_feat {
+      return Err(
+        InvalidDimension("diag covars row length must equal feature dimension"),
+      )
+    }
     let mut ld = 0.0
     for f in 0..<n_feat {
       let cv = covars[c][f]
@@ -333,6 +351,11 @@ pub fn log_mvn_density_diag(
   })
   for t in 0..<n_samples {
     let xt = obs[t]
+    if xt.length() != n_feat {
+      return Err(
+        InvalidDimension("observation row length must equal feature dimension"),
+      )
+    }
     for c in 0..<n_comp {
       let mut quad = 0.0
       for f in 0..<n_feat {
@@ -356,6 +379,11 @@ pub fn log_mvn_density_spherical(
   if n_comp == 0 {
     return Err(InvalidDimension("means must be non-empty"))
   }
+  if covars.length() != n_comp {
+    return Err(
+      InvalidDimension("spherical covars length must equal means row count"),
+    )
+  }
   let n_feat = means[0].length()
   let diag_cov : Array[Array[Double]] = Array::makei(n_comp, fn(c) {
     Array::make(n_feat, covars[c])
@@ -377,12 +405,42 @@ pub fn log_mvn_density_full(
     return Err(InvalidDimension("means must be non-empty"))
   }
   let n_feat = means[0].length()
+  if n_feat == 0 {
+    return Err(InvalidDimension("means feature dimension must be positive"))
+  }
+  if covars.length() != n_comp {
+    return Err(InvalidDimension("full covars count must equal means row count"))
+  }
   let chols : Array[Array[Array[Double]]] = []
   let log_dets : Array[Double] = []
   for c in 0..<n_comp {
+    if means[c].length() != n_feat {
+      return Err(
+        InvalidDimension("means row length must equal feature dimension"),
+      )
+    }
+    if covars[c].length() != n_feat {
+      return Err(
+        InvalidDimension(
+          "full covariance matrix dimension must equal feature dimension",
+        ),
+      )
+    }
     let l = match cholesky_lower(covars[c]) {
       Ok(v) => v
       Err(_) => {
+        if covars[c].length() != n_feat {
+          return Err(
+            InvalidDimension(
+              "full covariance matrix dimension must equal feature dimension",
+            ),
+          )
+        }
+        for r in 0..<n_feat {
+          if covars[c][r].length() != n_feat {
+            return Err(InvalidCovariance("covariance matrix must be square"))
+          }
+        }
         // Fallback jitter matching hmmlearn._log_multivariate_normal_density_full
         let reg : Array[Array[Double]] = Array::makei(n_feat, fn(i) {
           Array::makei(n_feat, fn(j) {
@@ -407,6 +465,11 @@ pub fn log_mvn_density_full(
   })
   for t in 0..<n_samples {
     let xt = obs[t]
+    if xt.length() != n_feat {
+      return Err(
+        InvalidDimension("observation row length must equal feature dimension"),
+      )
+    }
     for c in 0..<n_comp {
       out[t][c] = log_mvn_single_from_chol(xt, means[c], chols[c], log_dets[c])
     }
@@ -440,6 +503,19 @@ pub fn compute_stationary_distribution(
   let n = transmat.length()
   if n == 0 {
     return Err(InvalidDimension("transmat must be non-empty"))
+  }
+  for i in 0..<n {
+    if transmat[i].length() != n {
+      return Err(InvalidDimension("transmat must be a square matrix"))
+    }
+    for j in 0..<n {
+      let v = transmat[i][j]
+      if !is_finite(v) || v < -1.0e-12 {
+        return Err(
+          InvalidProbability("transmat entries must be finite and non-negative"),
+        )
+      }
+    }
   }
   if n == 1 {
     return Ok([1.0])
@@ -589,6 +665,9 @@ pub fn Rng::next_normal(self : Rng) -> Double {
 ///|
 /// Draw an index from a discrete probability distribution `probs` (summing to 1).
 pub fn Rng::sample_categorical(self : Rng, probs : Array[Double]) -> Int32 {
+  if probs.is_empty() {
+    return 0
+  }
   let u = self.next_uniform()
   let mut cdf = 0.0
   for i in 0..<probs.length() {
@@ -692,6 +771,9 @@ pub fn kmeans_pp(
   max_iter~ : Int32 = 30,
 ) -> Array[Array[Double]] {
   let n = obs.length()
+  if n == 0 || k <= 0 || obs[0].is_empty() {
+    return []
+  }
   let d = obs[0].length()
   let centroids : Array[Array[Double]] = []
   // 1. Pick first centroid uniformly
@@ -781,6 +863,9 @@ pub fn empirical_covariance(
   min_covar : Double,
 ) -> Array[Array[Double]] {
   let n = obs.length()
+  if n == 0 || obs[0].is_empty() {
+    return []
+  }
   let d = obs[0].length()
   let mean = Array::make(d, 0.0)
   for row in obs {

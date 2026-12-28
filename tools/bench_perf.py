@@ -27,12 +27,12 @@ def bench(cmd: list[str], runs: int = 5) -> float:
 def main() -> int:
     exe_ext = ".exe" if os.name == "nt" else ""
     workloads = {
-        "cmd/main (4 models EM + decode + audit)": {
+        "cmd/main (5 workloads EM + decode + USGS + audit)": {
             "js": ["node", str(ROOT / "_build/js/release/build/cmd/main/main.js")],
             "wasm-gc": ["moonrun", str(ROOT / "_build/wasm-gc/release/build/cmd/main/main.wasm")],
             "native": [str(ROOT / f"_build/native/release/build/cmd/main/main{exe_ext}")],
         },
-        "cmd/audit_suite (8 model configs x 5-step EM + audit)": {
+        "cmd/audit_suite (11 configs incl. GMM-4 & USGS)": {
             "js": ["node", str(ROOT / "_build/js/release/build/cmd/audit_suite/audit_suite.js")],
             "wasm-gc": ["moonrun", str(ROOT / "_build/wasm-gc/release/build/cmd/audit_suite/audit_suite.wasm")],
             "native": [str(ROOT / f"_build/native/release/build/cmd/audit_suite/audit_suite{exe_ext}")],

@@ -131,6 +131,28 @@ pub fn validate_row_stochastic(
 }
 
 ///|
+fn validate_param_flags(
+  flags : String,
+  field_name : String,
+) -> Result[Unit, HmmError] {
+  for ch in flags {
+    match ch {
+      's' | 't' | 'e' | 'm' | 'c' | 'w' | 'l' => ()
+      _ =>
+        return Err(
+          InvalidParameter(
+            field_name +
+            " contains unknown parameter flag '" +
+            ch.to_string() +
+            "' (allowed: s, t, e, m, c, w, l)",
+          ),
+        )
+    }
+  }
+  Ok(())
+}
+
+///|
 /// Validate `FitOptions` hyperparameters before running EM.
 pub fn validate_fit_options(opts : FitOptions) -> Result[Unit, HmmError] {
   if opts.n_iter <= 0 {
@@ -144,6 +166,47 @@ pub fn validate_fit_options(opts : FitOptions) -> Result[Unit, HmmError] {
   }
   if !is_finite(opts.transmat_prior) || opts.transmat_prior <= 0.0 {
     return Err(InvalidParameter("transmat_prior must be finite and > 0"))
+  }
+  match validate_param_flags(opts.params, "params") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match validate_param_flags(opts.init_params, "init_params") {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  Ok(())
+}
+
+///|
+/// Validate that `transmat` is `(n_components x n_components)` before lattice indexing.
+fn validate_transmat_shape(
+  transmat : Array[Array[Double]],
+  n_components : Int32,
+) -> Result[Unit, HmmError] {
+  if transmat.length() != n_components {
+    return Err(
+      InvalidDimension(
+        "transmat must have " +
+        n_components.to_string() +
+        " rows, got " +
+        transmat.length().to_string(),
+      ),
+    )
+  }
+  for i in 0..<n_components {
+    if transmat[i].length() != n_components {
+      return Err(
+        InvalidDimension(
+          "transmat row " +
+          i.to_string() +
+          " must have length " +
+          n_components.to_string() +
+          ", got " +
+          transmat[i].length().to_string(),
+        ),
+      )
+    }
   }
   Ok(())
 }
@@ -190,6 +253,10 @@ pub fn forward_log(
   if n_comp == 0 {
     return Err(InvalidDimension("n_components must be positive"))
   }
+  match validate_transmat_shape(transmat, n_comp) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
   match validate_log_frameprob(log_frameprob, n_comp) {
     Err(e) => return Err(e)
     Ok(_) => ()
@@ -227,6 +294,10 @@ pub fn backward_log(
   let n_comp = transmat.length()
   if n_comp == 0 {
     return Err(InvalidDimension("n_components must be positive"))
+  }
+  match validate_transmat_shape(transmat, n_comp) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
   }
   match validate_log_frameprob(log_frameprob, n_comp) {
     Err(e) => return Err(e)
@@ -269,6 +340,75 @@ pub fn backward_total_logprob(
 }
 
 ///|
+/// Compute causal online filtered state probabilities `P(z_t = i | x_0..x_t)` directly
+/// from the log-space Forward lattice `alpha[t][i]` without future lookahead.
+/// At the final frame `t = T - 1`, `filtered[T - 1]` coincides exactly with the smoothed
+/// posterior `gamma[T - 1]`.
+pub fn compute_filtered_log(
+  fwd_lattice : Array[Array[Double]],
+) -> Array[Array[Double]] {
+  let n_samples = fwd_lattice.length()
+  if n_samples == 0 || fwd_lattice[0].is_empty() {
+    return []
+  }
+  let n_comp = fwd_lattice[0].length()
+  let filtered : Array[Array[Double]] = Array::makei(n_samples, fn(_) {
+    Array::make(n_comp, 0.0)
+  })
+  let buf = Array::make(n_comp, @double.neg_infinity)
+  for t in 0..<n_samples {
+    if fwd_lattice[t].length() != n_comp {
+      continue
+    }
+    for i in 0..<n_comp {
+      buf[i] = fwd_lattice[t][i]
+    }
+    let lse = log_normalize_inplace(buf)
+    if is_finite(lse) {
+      for i in 0..<n_comp {
+        filtered[t][i] = if buf[i] == @double.neg_infinity {
+          0.0
+        } else {
+          @math.exp(buf[i])
+        }
+      }
+    }
+  }
+  filtered
+}
+
+///|
+/// Compute the 1-step-ahead predictive state distribution `P(z_{t+1} = j | x_0..x_t) = sum_i filtered[i] * A[i][j]`.
+pub fn predict_next_state_proba(
+  filtered_state_proba : Array[Double],
+  transmat : Array[Array[Double]],
+) -> Result[Array[Double], HmmError] {
+  let n = filtered_state_proba.length()
+  if n == 0 {
+    return Err(InvalidDimension("filtered_state_proba must be non-empty"))
+  }
+  match validate_transmat_shape(transmat, n) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  let out = Array::make(n, 0.0)
+  for i in 0..<n {
+    let p = filtered_state_proba[i]
+    if !is_finite(p) || p < -1.0e-12 {
+      return Err(
+        InvalidProbability(
+          "filtered_state_proba must be finite and non-negative",
+        ),
+      )
+    }
+    for j in 0..<n {
+      out[j] += p * transmat[i][j]
+    }
+  }
+  Ok(out)
+}
+
+///|
 /// Compute state posterior probabilities `gamma[t][i] = P(z_t = i | X)`
 /// from forward and backward log lattices in log space.
 pub fn compute_posteriors_log(
@@ -276,12 +416,20 @@ pub fn compute_posteriors_log(
   bwd_lattice : Array[Array[Double]],
 ) -> Array[Array[Double]] {
   let n_samples = fwd_lattice.length()
+  if n_samples == 0 ||
+    bwd_lattice.length() != n_samples ||
+    fwd_lattice[0].is_empty() {
+    return []
+  }
   let n_comp = fwd_lattice[0].length()
   let post : Array[Array[Double]] = Array::makei(n_samples, fn(_) {
     Array::make(n_comp, 0.0)
   })
   let log_gamma = Array::make(n_comp, @double.neg_infinity)
   for t in 0..<n_samples {
+    if fwd_lattice[t].length() != n_comp || bwd_lattice[t].length() != n_comp {
+      continue
+    }
     for i in 0..<n_comp {
       log_gamma[i] = fwd_lattice[t][i] + bwd_lattice[t][i]
     }
@@ -320,7 +468,7 @@ pub fn compute_xi_sum_log(
   }
   let log_prob = logsumexp(fwd_lattice[n_samples - 1])
   if !is_finite(log_prob) {
-    return (xi_sum, 0.0)
+    return (xi_sum, @double.infinity)
   }
   let log_trans : Array[Array[Double]] = Array::makei(n_comp, fn(i) {
     Array::makei(n_comp, fn(j) { safe_log(transmat[i][j]) })
@@ -372,6 +520,10 @@ pub fn viterbi_log(
   let n_comp = startprob.length()
   if n_comp == 0 {
     return Err(InvalidDimension("n_components must be positive"))
+  }
+  match validate_transmat_shape(transmat, n_comp) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
   }
   match validate_log_frameprob(log_frameprob, n_comp) {
     Err(e) => return Err(e)
@@ -432,6 +584,9 @@ pub fn map_decode(posteriors : Array[Array[Double]]) -> DecodeResult {
   let mut score_sum = 0.0
   for t in 0..<n_samples {
     let row = posteriors[t]
+    if row.is_empty() {
+      continue
+    }
     let mut best_i = 0
     let mut best_p = row[0]
     for i in 1..<row.length() {
@@ -534,8 +689,13 @@ pub fn init_start_and_trans(
 
 ///|
 /// Evaluate EM monotonicity from an array of log-likelihoods.
-/// Returns `(monotone, max_drop)`.
+/// Returns `(monotone, max_drop)`. Non-finite log-likelihoods fail closed (`(false, +inf)`).
 pub fn check_em_trace_monotonicity(lls : Array[Double]) -> (Bool, Double) {
+  for v in lls {
+    if !is_finite(v) {
+      return (false, @double.infinity)
+    }
+  }
   let mut monotone = true
   let mut max_drop = 0.0
   for k in 1..<lls.length() {
@@ -568,6 +728,11 @@ pub fn build_audit_certificate(
   n_free_params : Int32,
   history : FitHistory?,
 ) -> Result[HmmAuditCertificate, HmmError] {
+  if seq_log_emissions.is_empty() {
+    return Err(
+      InvalidObservation("audit requires at least one observation sequence"),
+    )
+  }
   let start_err = match
     validate_simplex(startprob, n_components, "startprob", tol=1.0) {
     Ok(e) => e
@@ -590,6 +755,9 @@ pub fn build_audit_certificate(
   let mut max_xi_err = 0.0
   let mut max_fb_err = 0.0
   for log_em in seq_log_emissions {
+    if log_em.is_empty() {
+      return Err(InvalidObservation("audit sequence must be non-empty"))
+    }
     total_samples += log_em.length()
     let fwd_res = match forward_log(startprob, transmat, log_em) {
       Ok(r) => r
@@ -639,7 +807,10 @@ pub fn build_audit_certificate(
   let bic_val = -2.0 * total_ll +
     n_free_params.to_double() * @math.ln(total_samples.to_double())
   let tol = 1.0e-8
-  let certified = is_finite(total_ll) &&
+  let certified = total_samples > 0 &&
+    is_finite(total_ll) &&
+    is_finite(aic_val) &&
+    is_finite(bic_val) &&
     start_err < tol &&
     trans_err < tol &&
     max_emission_norm_error < tol &&

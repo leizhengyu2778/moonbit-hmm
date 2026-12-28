@@ -145,8 +145,40 @@ pub fn benchmark_bimodal_gmm(
 }
 
 ///|
-/// Load one of the five built-in benchmarks as a complete `HmmWorkload`:
-/// `"casino"`, `"weather"`, `"market_regimes"`, `"sensor_counts"`, or `"bimodal_gmm"`.
+/// Built-in benchmark 6 (Real-World Public-Domain Scientific Dataset):
+/// U.S. Geological Survey (USGS) Worldwide Major Earthquakes (Magnitude >= 7.0)
+/// annual counts from 1900 to 2006 (T = 107 years).
+/// Public Domain under 17 U.S.C. § 105 (U.S. Federal Government observational record;
+/// canonical PoissonHMM series from Zucchini, MacDonald & Langrock Ch. 1 and hmmlearn).
+pub fn benchmark_usgs_earthquakes() -> (PoissonHMM, Array[Array[Int32]]) {
+  let raw_counts : Array[Int32] = [
+    13, 14, 8, 10, 16, 26, 32, 27, 18, 32, 36, 24, 22, 23, 22, 18, 25, 21, 21, 14,
+    8, 11, 14, 23, 18, 17, 19, 20, 22, 19, 13, 26, 13, 14, 22, 24, 21, 22, 26, 21,
+    23, 24, 27, 41, 31, 27, 35, 26, 28, 36, 39, 21, 17, 22, 17, 19, 15, 34, 10, 15,
+    22, 18, 15, 20, 15, 22, 19, 16, 30, 27, 29, 23, 20, 16, 21, 21, 25, 16, 18, 15,
+    18, 14, 10, 15, 8, 15, 6, 11, 8, 7, 18, 16, 13, 12, 13, 20, 15, 16, 12, 18, 15,
+    16, 13, 15, 16, 11, 11,
+  ]
+  let obs : Array[Array[Int32]] = Array::makei(raw_counts.length(), fn(i) {
+    [raw_counts[i]]
+  })
+  let model : PoissonHMM = {
+    n_components: 3,
+    n_features: 1,
+    startprob: [0.5, 0.3, 0.2],
+    transmat: [[0.85, 0.12, 0.03], [0.10, 0.80, 0.10], [0.05, 0.15, 0.80]],
+    lambdas: [[13.0], [20.0], [30.0]],
+    lambdas_prior: 0.0,
+    lambdas_weight: 0.0,
+    min_lambda: 1.0e-6,
+  }
+  (model, obs)
+}
+
+///|
+/// Load one of the six built-in benchmarks as a complete `HmmWorkload`:
+/// `"casino"`, `"weather"`, `"market_regimes"`, `"sensor_counts"`, `"bimodal_gmm"`,
+/// or `"usgs_earthquakes"` (real-world USGS 1900–2006 M>=7.0 earthquake counts).
 pub fn load_benchmark(name : String) -> Result[HmmWorkload, HmmError] {
   match name {
     "casino" => {
@@ -207,6 +239,18 @@ pub fn load_benchmark(name : String) -> Result[HmmWorkload, HmmError] {
         algorithm: Viterbi,
         state_labels: ["Regime A", "Regime B"],
         fit_options: FitOptions::default(n_iter=40, tol=1.0e-5, params="stmcw"),
+      })
+    }
+    "usgs_earthquakes" => {
+      let (m, obs) = benchmark_usgs_earthquakes()
+      Ok({
+        title: "USGS Worldwide Major Earthquakes 1900-2006 (PoissonHMM)",
+        model: Poisson(m),
+        observations: CountObs(obs),
+        lengths: None,
+        algorithm: Viterbi,
+        state_labels: ["Quiet", "Moderate", "Active"],
+        fit_options: FitOptions::default(n_iter=80, tol=1.0e-6, params="stl"),
       })
     }
     _ => Err(InvalidParameter("unknown benchmark name '" + name + "'"))

@@ -144,4 +144,37 @@ fn main {
     ", certified=" +
     gmm_cert.certified.to_string(),
   )
+
+  // 5. Real-World Public-Domain USGS Major Earthquakes 1900-2006 (PoissonHMM Model Selection)
+  let (usgs_init, usgs_obs) = @hmm.benchmark_usgs_earthquakes()
+  let usgs_1s = @hmm.PoissonHMM::uniform(1, 1).unwrap()
+  let (usgs_fit1, _) = usgs_1s
+    .fit(
+      usgs_obs,
+      options=@hmm.FitOptions::default(
+        n_iter=40,
+        tol=1.0e-6,
+        params="stl",
+        init_params="stl",
+      ),
+    )
+    .unwrap()
+  let bic1 = usgs_fit1.bic(usgs_obs).unwrap()
+  let (usgs_fit3, usgs_hist3) = usgs_init
+    .fit(
+      usgs_obs,
+      options=@hmm.FitOptions::default(n_iter=80, tol=1.0e-6, params="stl"),
+    )
+    .unwrap()
+  let usgs_cert = usgs_fit3.audit(usgs_obs, history=usgs_hist3).unwrap()
+  println(
+    "[5] USGS Earthquakes 1900-2006 (PoissonHMM, T=107): BIC(N=1)=" +
+    bic1.to_string() +
+    " -> BIC(N=3)=" +
+    usgs_cert.bic.to_string() +
+    ", LL=" +
+    usgs_cert.log_likelihood.to_string() +
+    ", certified=" +
+    usgs_cert.certified.to_string(),
+  )
 }

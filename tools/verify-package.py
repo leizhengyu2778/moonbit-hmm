@@ -37,6 +37,7 @@ REQUIRED = (
     "examples/regime_gaussian_full.json",
     "examples/counts_poisson.json",
     "examples/bimodal_gmm.json",
+    "examples/usgs_earthquakes_poisson.json",
 )
 
 FORBIDDEN_DIRECTORIES = {

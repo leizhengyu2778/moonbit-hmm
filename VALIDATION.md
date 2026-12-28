@@ -15,44 +15,47 @@ This document records the reproducible verification matrix, numerical accuracy e
 
 ---
 
-## 2. Independent Python + NumPy + SciPy Oracle & 3-Backend Parity
+## 2. Independent Python + NumPy + SciPy Oracle & 3-Backend Parity (11 Configurations)
 
-[`verification/verify_oracle.py`](verification/verify_oracle.py) executes the compiled release binaries of [`cmd/audit_suite`](cmd/audit_suite/main.mbt) across `js` (Node.js), `wasm-gc` (`moonrun`), and `native` (native executable), checks byte-for-byte OSI Apache-2.0 `LICENSE` SHA-256 (`cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`), verifies 3-backend drift, and compares initial log-likelihoods, per-frame posteriors $\gamma_t(i)$, Viterbi paths and scores, MAP scores, stationary distributions, AIC/BIC, and 5-step Baum-Welch EM traces & fitted parameters against an independent clean-room NumPy/SciPy implementation:
+[`verification/verify_oracle.py`](verification/verify_oracle.py) executes the compiled release binaries of [`cmd/audit_suite`](cmd/audit_suite/main.mbt) across `js` (Node.js), `wasm-gc` (`moonrun`), and `native` (native executable), checks byte-for-byte OSI Apache-2.0 `LICENSE` SHA-256 (`cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`), verifies 3-backend drift, and compares initial log-likelihoods, smoothed posteriors $\gamma_t(i)$, causal online filtered probabilities $P(z_t \mid x_{0:t})$, Viterbi paths and scores, MAP scores, stationary distributions, AIC/BIC, and Baum-Welch EM traces & fitted parameters across **all 11 configurations** (all 4 `GaussianHMM` covariances, all 4 `GMMHMM` covariances, `CategoricalHMM`, `PoissonHMM`, plus the real-world 107-year USGS Major Earthquakes 1900–2006 dataset) against an independent clean-room NumPy/SciPy implementation:
 
 ```bash
 python3 verification/verify_oracle.py
 ```
 
-| Model Configuration | Multi-Seq (`lengths`) | Max `|dLL|` vs SciPy | Max `|dPost|` vs SciPy | Max `|dEM5_LL|` vs SciPy | Max `|dParam|` vs SciPy | Max 3-Backend Drift (`js`/`wasm-gc`/`native`) | Audit Certified |
+| Model Configuration | Multi-Seq (`lengths`) | Max `|dLL|` vs SciPy | Max `|dPost/dFilt|` vs SciPy | Max `|dEM_LL|` vs SciPy | Max `|dParam|` vs SciPy | Max 3-Backend Drift (`js`/`wasm-gc`/`native`) | Audit Certified |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `CategoricalHMM` (2×3, Viterbi + MAP + Stationary) | `[14, 10]` | `0.000e+00` | `6.661e-16` | `7.105e-15` | `6.661e-16` | `3.553e-15` | Yes |
-| `GaussianHMM` (`Full`, 2×2D) | `[10, 6]` | `3.553e-15` | `1.110e-16` | `7.550e-15` | `1.388e-17` | `0.000e+00` | Yes |
-| `GaussianHMM` (`Diag`, 2×2D) | `[10, 6]` | `0.000e+00` | `1.355e-18` | `3.553e-15` | `5.551e-17` | `0.000e+00` | Yes |
-| `GaussianHMM` (`Spherical`, 2×2D) | `[10, 6]` | `0.000e+00` | `1.030e-18` | `3.553e-15` | `1.665e-16` | `0.000e+00` | Yes |
+| `CategoricalHMM` (2×3, Viterbi + MAP + Stationary) | `[14, 10]` | `0.000e+00` | `8.882e-16` | `7.105e-15` | `6.661e-16` | `3.553e-15` | Yes |
+| `GaussianHMM` (`Full`, 2×2D) | `[10, 6]` | `3.553e-15` | `2.220e-16` | `7.550e-15` | `1.388e-17` | `0.000e+00` | Yes |
+| `GaussianHMM` (`Diag`, 2×2D) | `[10, 6]` | `0.000e+00` | `8.882e-16` | `3.553e-15` | `5.551e-17` | `0.000e+00` | Yes |
+| `GaussianHMM` (`Spherical`, 2×2D) | `[10, 6]` | `0.000e+00` | `1.776e-15` | `3.553e-15` | `1.665e-16` | `0.000e+00` | Yes |
 | `GaussianHMM` (`Tied`, 2×2D) | `[10, 6]` | `3.553e-15` | `1.776e-15` | `5.329e-15` | `1.110e-16` | `8.882e-16` | Yes |
 | `PoissonHMM` (2×2D, incl. `k > 20` Lanczos `lgamma`) | `[12]` | `6.395e-14` | `2.449e-27` | `6.395e-14` | `5.551e-16` | `0.000e+00` | Yes |
-| `GMMHMM` (`Full`, 2 states × 2 mix × 2D) | `[10, 6]` | `0.000e+00` | `8.240e-18` | `1.510e-14` | `1.998e-15` | `1.110e-15` | Yes |
+| `GMMHMM` (`Full`, 2 states × 2 mix × 2D) | `[10, 6]` | `0.000e+00` | `4.441e-16` | `1.510e-14` | `1.998e-15` | `1.110e-15` | Yes |
 | `GMMHMM` (`Diag`, 2 states × 2 mix × 2D) | `[10, 6]` | `7.105e-15` | `1.776e-15` | `1.066e-14` | `4.441e-16` | `0.000e+00` | Yes |
+| `GMMHMM` (`Spherical`, 2 states × 2 mix × 2D) | `[10, 6]` | `7.105e-15` | `2.220e-16` | `7.105e-15` | `5.551e-16` | `1.776e-15` | Yes |
+| `GMMHMM` (`Tied`, 2 states × 2 mix × 2D) | `[10, 6]` | `0.000e+00` | `1.776e-15` | `3.553e-15` | `3.886e-16` | `3.997e-15` | Yes |
+| `USGS Earthquakes` (`PoissonHMM`, 3-state, 1900–2006, 10-step EM) | `[107]` | `1.705e-13` | `5.229e-14` | `1.535e-12` | `2.487e-14` | `1.137e-12` | Yes |
 
-- **Global Maximum Numerical Error vs Independent NumPy/SciPy Oracle**: **`6.395e-14`** (Viterbi & MAP state paths 100% exact).
-- **Global Maximum 3-Backend Drift (`js` vs `wasm-gc` vs `native`)**: **`3.553e-15`**.
-- **Audit Certificates**: All 8 model configurations pass `HmmAuditCertificate` (`certified = true`, `forward_backward_logprob_error < 1e-13`, `max_posterior_sum_error < 1e-14`, `max_xi_marginal_error < 1e-13`, `covariance_spd_ok = true`, `em_monotone = true`).
+- **Global Maximum Numerical Error vs Independent NumPy/SciPy Oracle**: **`1.535e-12`** across all 11 configurations (**`6.395e-14`** across the 10 synthetic model/covariance configs; Viterbi & MAP state paths 100% exact; causal `filter_proba[-1] == posteriors[-1]` exact to `< 1e-12`).
+- **Global Maximum 3-Backend Drift (`js` vs `wasm-gc` vs `native`)**: **`1.137e-12`** across all 11 configurations (**`3.997e-15`** across the 10 synthetic configs).
+- **Audit Certificates**: All 11 model configurations pass `HmmAuditCertificate` (`certified = true`, `forward_backward_logprob_error < 1e-12`, `max_posterior_sum_error < 1e-13`, `max_xi_marginal_error < 1e-12`, `covariance_spd_ok = true`, `em_monotone = true`).
 
 ---
 
-## 3. Test Suite Coverage (41 Tests Across All 3 Backends)
+## 3. Test Suite Coverage (48 Tests Across All 3 Backends)
 
-All **41 tests** pass identically on `js`, `wasm-gc`, and `native` under `--deny-warn`, with zero `.unwrap()` calls anywhere in library or `js/` production code:
+All **48 tests** pass identically on `js`, `wasm-gc`, and `native` under `--deny-warn`, with zero `.unwrap()` calls and zero constructor/low-level out-of-bounds panic paths anywhere in library or `js/` production code:
 
 | Test File | Count | Scope |
 | --- | :---: | --- |
 | `math_core_wbtest.mbt` | 7 | White-box invariants: extreme-shift `logsumexp`/`log_normalize` without overflow/underflow, `lgamma`/`log_factorial` continuity & exact `100!`, Cholesky `L L^T = A` & `A A^-1 = I` + non-SPD rejection, adversarial `ensure_spd_matrix` jitter + diagonal fallback recovery, stationary left-eigenvector & periodic chain fallback, brute-force $2^4$ Forward-Backward/Xi/Viterbi exact enumeration, SplitMix64 determinism & Knuth/Hörmann PTRS Poisson moments |
 | `categorical_poisson_test.mbt` | 4 | Dishonest Casino inference/Viterbi/MAP/AIC/BIC/audit, multi-sequence Baum-Welch EM recovery, selective parameter freezing (`params="st"`), Dirichlet smoothing (`emissionprob_prior`), PoissonHMM multivariate recovery, zero-rate edge case, invalid symbol/negative count diagnostics |
 | `gaussian_gmm_test.mbt` | 5 | `GaussianHMM` all 4 covariance types (`Spherical`, `Diag`, `Full`, `Tied`) EM + SPD audit, cross-covariance equivalence (`Spherical == Diag == Full`, `Tied == Full`), selective freezing, non-SPD rejection, `GMMHMM` all 4 covariance types EM + audit, `GMMHMM(n_mix=1) == GaussianHMM` exact 1-step EM equivalence |
-| `json_svg_benchmarks_test.mbt` | 3 | Lossless JSON round-trip across all 4 models & all 5 built-in benchmarks, strict JSON validation (syntax, duplicate keys, schema mismatch, bad simplex, non-SPD matrix, non-integer Poisson count), 3-panel SVG rendering & XML escaping |
-| `boundaries_and_diagnostics_test.mbt` | 13 | Single-frame `T=1` & `N=1` inference/EM fit across all 4 models, long `T=1200` sequences (`log P < -1500` with zero underflow), left-to-right Bakis structural zero preservation during EM, multi-sequence `lengths` batching & Baum-Welch EM monotonicity across all 4 models, near-singular collinear covariance jitter recovery (Full/Tied Gaussian & GMM), extreme `1e6` offset & `1e-6`/`1e6` variance scaling immunity, JSON UTF-8 BOM + CRLF invariance, zero-panic benchmark `n_samples <= 0` clamping, impossible zero-probability `-inf` without `NaN`, MAP vs Viterbi bounds, and fail-closed NaN/Inf/dimension/hyperparameter diagnostics |
-| `comprehensive_hmm_test.mbt` | 5 | 1-state degenerate HMM closed-form exactness, high-dimensional 5D Full GaussianHMM Cholesky EM, large-count PoissonHMM (`k > 80`) MLE vs Gamma MAP shrinkage, Gaussian Bayesian MAP priors & GMM `weights_prior` positivity, stationary distribution & `predict_proba` consistency across all 4 models |
-| `README.mbt.md` | 4 | Executable `mbt check` documentation tests covering `CategoricalHMM`, `GaussianHMM`, `PoissonHMM`, `GMMHMM`, JSON round-trip, `HmmAuditCertificate`, and offline SVG rendering |
+| `json_svg_benchmarks_test.mbt` | 3 | Lossless JSON round-trip across all 4 models & built-in benchmarks, strict JSON validation (syntax, duplicate keys, schema mismatch, bad simplex, non-SPD matrix, non-integer Poisson count), 3-panel SVG rendering & XML escaping |
+| `boundaries_and_diagnostics_test.mbt` | 16 | Single-frame `T=1` & `N=1` inference/EM fit across all 4 models, long `T=1200` sequences (`log P < -1500` zero underflow), left-to-right Bakis structural zero preservation, multi-sequence `lengths` EM monotonicity, near-singular collinear covariance jitter recovery (Full/Tied Gaussian & GMM), extreme `1e6` offset & `1e-6`/`1e6` scaling immunity, JSON UTF-8 BOM + CRLF invariance, zero-panic constructor & low-level API dimension safety, fail-closed unknown JSON key / declared dimension mismatch / 32-bit integer overflow / unknown `params` flag rejection, lossless `UInt64` seed (`> 2^31` & `> 2^53`) JSON round-trip, fail-closed non-finite EM monotonicity & empty audit rejection, zero-`NaN` SVG safety on empty/uncertified inputs |
+| `comprehensive_hmm_test.mbt` | 8 | 1-state degenerate HMM closed-form exactness, high-dimensional 5D Full GaussianHMM Cholesky EM, large-count PoissonHMM (`k > 80`) MLE vs Gamma MAP shrinkage, Gaussian Bayesian MAP priors & GMM `weights_prior`, stationary & `predict_proba` consistency, causal online `filter_proba` prefix invariance + `predict_next_state_proba` 1-step forecast, real-world **USGS 1900–2006 Major Earthquakes** $N=1..4$ AIC/BIC model selection (`BIC(N=1)=788.51 → BIC(N=3)=708.46`), and deterministic multi-restart `fit_best` across all 4 models |
+| `README.mbt.md` | 5 | Executable `mbt check` documentation tests covering `CategoricalHMM`, `GaussianHMM`, `PoissonHMM`, `GMMHMM`, JSON round-trip, `HmmAuditCertificate`, offline SVG rendering, real-world USGS Earthquakes BIC model selection, and causal `filter_proba` / `predict_next_state_proba` |
 
 ---
 
@@ -62,9 +65,9 @@ Measured via [`tools/bench_perf.py`](tools/bench_perf.py) under `moonc v1.0.0-rc
 
 | Workload | JS Release (ms) | Wasm-GC Release (ms) | Native Release (ms) |
 | --- | :---: | :---: | :---: |
-| `cmd/main` (4 full model fits, decodes & audits) | `209.51` | `83.19` | **`54.22`** |
-| `cmd/audit_suite` (8 model configs × 5-step EM + full audits) | `90.24` | `36.91` | **`13.69`** |
-| `cmd/render_svg` (3-regime 2D Full Gaussian EM + 3-panel SVG) | `99.53` | `46.16` | **`24.75`** |
+| `cmd/main` (5 workloads EM + decode + USGS + audit) | `157.72` | `79.40` | **`54.83`** |
+| `cmd/audit_suite` (11 configs incl. GMM-4 & USGS 10-step EM) | `91.81` | `48.68` | **`18.64`** |
+| `cmd/render_svg` (3-regime 2D Full Gaussian EM + 3-panel SVG) | `103.40` | `41.74` | **`21.97`** |
 
 ---
 
@@ -74,17 +77,17 @@ Every push and pull request enforces these gates in [`.github/workflows/ci.yml`]
 
 1. **Compiler Floor Gate ([`tools/check-moonc-version.py`](tools/check-moonc-version.py))**: Hard-enforces `moonc >= 1.0.0-rc1`.
 2. **Formatting & Public API Snapshot**: `moon fmt --check` and `moon info --target wasm-gc` + `git diff --exit-code -- '*.mbti'`.
-3. **Zero-Warning Multi-Target Typecheck, Tests & Release Builds**: `moon check --target all --deny-warn`, 41 tests across `js`/`wasm-gc`/`native` with `--deny-warn`, and release builds on all 3 targets.
-4. **Mooncakes Package & 9-Mutant Gate ([`tools/verify-package.py`](tools/verify-package.py) + [`tools/ci-package.py`](tools/ci-package.py))**: Builds the publishable `.zip` via `moon package --list`, verifies byte-for-byte match of all MoonBit sources & required files, verifies verbatim OSI Apache-2.0 `LICENSE` SHA-256 and `NOTICE` upstream BSD-3-Clause attribution, and confirms 9 adversarial mutated archives are all rejected.
-5. **Hardened Node.js CLI Contract Suite ([`tools/ci-consumers.py`](tools/ci-consumers.py))**: **27 real subprocess checks** exercising versioned `"schema": "moonbit.hmm.v1"`, all 7 subcommands (`validate`, `score`, `decode` Viterbi/MAP, `fit`, `sample`, `audit`, `svg --fit`), `--stdin` (with and without `-`), UTF-8 BOM stripping, empty stdin & invalid UTF-8 rejection, `--out` + `--exclusive` atomic publish & collision refusal, Unicode/CJK directory paths & cross-CWD invocation, and deterministic exit codes (`0` / `2` / `3`).
-6. **Standalone External Public-Package Consumer ([`examples/public_consumer`](examples/public_consumer) via [`tools/ci-public-consumer.py`](tools/ci-public-consumer.py))**: Imports `"moonport/hmm@0.1.0"` inside an isolated `moon work` workspace and verifies exact parity across `js`, `wasm-gc`, and `native` (`svg = 10,105 B`, all 4 models certified with `< 1e-10` cross-backend drift).
+3. **Zero-Warning Multi-Target Typecheck, Tests & Release Builds**: `moon check --target all --deny-warn`, 48 tests across `js`/`wasm-gc`/`native` with `--deny-warn`, and release builds on all 3 targets.
+4. **Mooncakes Package & 9-Mutant Gate ([`tools/verify-package.py`](tools/verify-package.py) + [`tools/ci-package.py`](tools/ci-package.py))**: Builds the publishable `.zip` via `moon package --list`, verifies byte-for-byte match of all MoonBit sources & required files (including `examples/usgs_earthquakes_poisson.json`), verifies verbatim OSI Apache-2.0 `LICENSE` SHA-256 and `NOTICE` upstream BSD-3-Clause attribution, and confirms 9 adversarial mutated archives are all rejected.
+5. **Hardened Node.js CLI Contract Suite ([`tools/ci-consumers.py`](tools/ci-consumers.py))**: **33 real subprocess checks** exercising versioned `"schema": "moonbit.hmm.v1"`, all 8 subcommands (`validate`, `score`, `filter`, `decode` Viterbi/MAP, `fit`, `sample`, `audit`, `svg --fit`), the real-world USGS Earthquakes workload, fail-closed rejection of unknown JSON keys / mismatched `n_components` / invalid `fit_options.params`, `--stdin` (with and without `-`), UTF-8 BOM stripping, empty stdin & invalid UTF-8 rejection, `--out` + `--exclusive` atomic publish & collision refusal, Unicode/CJK directory paths & cross-CWD invocation, and deterministic exit codes (`0` / `2` / `3`).
+6. **Standalone External Public-Package Consumer ([`examples/public_consumer`](examples/public_consumer) via [`tools/ci-public-consumer.py`](tools/ci-public-consumer.py))**: Imports `"moonport/hmm@0.1.0"` inside an isolated `moon work` workspace and verifies exact parity across `js`, `wasm-gc`, and `native` (`svg = 10,105 B`, causal `filter_proba`, and all 4 fitted models certified with `< 1e-10` cross-backend drift).
 
 ---
 
 ## 6. Explicit Compatibility Scope & Non-Goals
 
 - **In Scope (Faithful Port of `hmmlearn` Core Models & Algorithms)**:
-  - Numerically stable log-space Forward, Backward, Posterior $\gamma_t(i)$, Expected Transition Counts $\xi_t(i, j)$, Viterbi decoding, MAP decoding, multi-sequence `lengths` batching, stationary distribution, AIC/BIC.
+  - Numerically stable log-space Forward, Backward, causal online filtering (`filter_proba`, `predict_next_state_proba`), Posterior $\gamma_t(i)$, Expected Transition Counts $\xi_t(i, j)$, Viterbi decoding, MAP decoding, deterministic multi-restart `fit_best`, multi-sequence `lengths` batching, stationary distribution, AIC/BIC.
   - `CategoricalHMM` (with Dirichlet `emissionprob_prior`, `min_prob` floor, selective `params` freezing), `GaussianHMM` (all 4 covariance types: `Spherical`, `Diag`, `Full`, `Tied` + K-means++ init + `min_covar` + conjugate priors), `PoissonHMM` (exact Lanczos `lgamma` / `log_factorial`, Knuth + Hörmann PTRS sampling, Gamma prior), and `GMMHMM` (all 4 covariance types, 2-level K-means++ init, mixture responsibilities).
   - Independent `HmmAuditCertificate`, strict JSON round-trip codec, and offline 3-panel SVG dashboard.
 - **Documented Mathematical Clarification**:

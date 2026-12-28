@@ -2,51 +2,67 @@
 
 ## 1. 项目名称
 
-MoonBit HMM：`hmmlearn` 隐马尔可夫模型库的纯 MoonBit 1.0 忠实移植与可审计概率推理内核（模块名 `moonport/hmm`）
+MoonBit HMM：`hmmlearn` 隐马尔可夫模型库的纯 MoonBit 1.0 忠实移植与可审计概率推理内核（当前本地模块名 `moonport/hmm`，上线前绑定最终发布账号）
 
 ## 2. 项目简介
 
-MoonBit HMM 是面向经典 Python 概率图模型库 **`hmmlearn/hmmlearn`**（BSD-3-Clause）**四大高频核心 MLE/EM 离散与连续模型**（`CategoricalHMM`、`GaussianHMM`、`PoissonHMM`、`GMMHMM`）的纯 MoonBit 1.0 忠实移植项目。项目基于 `moonc >= 1.0.0-rc1`（已实测通过 `moonc v1.0.0-rc3+59b6157b9`），零第三方运行时依赖（仅依赖 `moonbitlang/core`）、零 C FFI、库与 JS 导出层零 `unwrap()` panic 风险，统一支持 JS、Wasm-GC 与 Native 三后端。核心构建了无下溢对数空间（log-space）前向-后向推理、状态后验 $\gamma_t(i)$、边际转移期望 $\xi_t(i, j)$、Viterbi 与 MAP 解码、多序列 `lengths` 批处理、Baum-Welch EM 无监督参数学习与 AIC/BIC 模型选择；完整实现 **`CategoricalHMM`**、**`GaussianHMM`**（全部 4 类协方差：`Spherical`/`Diag`/`Full`/`Tied`）、**`PoissonHMM`** 与 **`GMMHMM`**；并原生提供独立概率守恒与 EM 单调性审计证书（`HmmAuditCertificate`）、严格防重键且兼容 UTF-8 BOM/CRLF 的 JSON 往返编解码、零依赖三面板离线 SVG 可视化及 hardened Node.js CLI（`tools/hmm.cjs`）。超出核心 MLE/EM 范围的扩展分支（变分贝叶斯 `vhmm`、`MultinomialHMM` 与 GPU 加速）明确界定为非目标边界。
+MoonBit HMM 是面向经典 Python 概率图模型库 **`hmmlearn/hmmlearn`**（v0.3.3，BSD-3-Clause）**四大高频核心 MLE/EM 离散与连续模型**（`CategoricalHMM`、`GaussianHMM`、`PoissonHMM`、`GMMHMM`）的纯 MoonBit 1.0 忠实移植项目。项目基于 `moonc >= 1.0.0-rc1`（已实测通过 `moonc v1.0.0-rc3+59b6157b9`），零第三方运行时依赖（仅依赖 `moonbitlang/core`）、零 C FFI、核心库与 JS 导出层零 `unwrap()` 且零构造/底层越界 panic 路径，统一支持 JS、Wasm-GC 与 Native 三后端。核心构建了无下溢对数空间（log-space）前向-后向推理、因果在线滤波 $P(z_t \mid x_{0:t})$（`filter_proba` / `predict_next_state_proba`）、状态后验 $\gamma_t(i)$、边际转移期望 $\xi_t(i, j)$、Viterbi 与 MAP 解码、多序列 `lengths` 批处理、Baum-Welch EM 无监督训练、确定性多种子重启 `fit_best` 与 AIC/BIC 模型选择；完整实现 **`CategoricalHMM`**、**`GaussianHMM`**（全部 4 类协方差：`Spherical`/`Diag`/`Full`/`Tied`）、**`PoissonHMM`** 与 **`GMMHMM`**（全部 4 类协方差）；内置真实公有领域科研数据集（USGS 1900–2006 全球 7 级以上大地震年频次序列，`17 U.S.C. § 105`），并原生提供独立概率守恒与 EM 单调性审计证书（`HmmAuditCertificate`）、防重键/防未知键/防声明维度冲突且兼容 UTF-8 BOM/CRLF 与 64 位 `UInt64` 种子的严格 JSON 编解码、零依赖三面板离线 SVG 可视化及 hardened Node.js CLI（`tools/hmm.cjs`）。超出核心 MLE/EM 范围的扩展分支（变分贝叶斯 `vhmm`、`MultinomialHMM` 与 GPU 加速）明确界定为规范外非目标边界。
 
-## 3. 项目方向与通用性说明
+## 3. 项目方向、通用性与生态复用价值说明
 
-- **方向**：基础科学计算库 / 概率统计与时序机器学习内核 / 可审计 CI 推理引擎。
-- **通用性**：核心对数空间前向-后向、Viterbi/MAP、Cholesky 多元高斯密度、Lanczos 对数阶乘与 Baum-Welch EM 引擎不绑定特定业务领域，可直接用于金融多体制切换（Regime Switching）、工业设备传感器故障诊断、服务器请求/错误计数突发检测、生物信息学序列标注、语音/事件流离散状态解码与边缘端 Wasm-GC 在线状态估计。项目严格遵循 MoonBit 1.0 `moon.mod` + `moon.pkg` 规范并通过洁净打包归档与独立外部消费者 `examples/public_consumer` 三后端验证，待发布至 `mooncakes.io` 后即可通过 `moon add moonport/hmm@0.1.0` 作为纯 MoonBit 包嵌入浏览器 Wasm-GC 或原生高性能服务，亦可直接通过 `js/` CJS 导出与 `tools/hmm.cjs` 接入自动化数据处理与 CI 门禁流水线。
-- **生态查重与相邻包差异说明（2026-12-24 核查）**：于 **2026-12-24** 对 `mooncakes.io` 本地全量索引（**4,130 个包**）及 GitHub MoonBit 公开仓库按隐马尔可夫模型（`hmm`/`hmmlearn`/`baum-welch`/`viterbi`/`forward-backward`/`regime-switching`/`gmmhmm`）完成概念级双重查重，未发现面向通用生成式隐马尔可夫模型或 `hmmlearn` 移植的同类包。检索到的最相邻序列标注包为 **`PaperY0/crf@0.2.0`**，二者在概率建模范式与能力边界上存在本质差异：`PaperY0/crf@0.2.0` 仅提供判别式线性链条件随机场（Linear-Chain CRF）推理，不包含生成式隐马尔可夫联合概率建模、不支持 Baum-Welch EM 无监督参数学习与多序列似然最大化，也不具备多元高斯（`Spherical`/`Diag`/`Full`/`Tied`）、泊松计数或高斯混合（GMM）发射分布与合成采样能力。相比之下，`moonport/hmm` 填补了 MoonBit 在**生成式隐状态概率图建模、无监督 EM 参数估计、独立概率守恒审计与 Wasm-GC/Native 连续时序体制切换落地场景**上的核心空白。
+- **方向**：基础科学计算库 / 概率统计与时序机器学习内核 / 可审计跨端推理引擎。
+- **通用性与生态可复用原语（非单一细分场景工具）**：本项目并非绑定单一垂直行业的孤立脚本，而是沉淀了一套可被 MoonBit 生态下游项目直接组合复用的通用数值与概率基础设施：
+  1. **通用数值与线性代数原语 (`math_util.mbt`)**：无溢/无下溢 `logsumexp` / `logaddexp` / `log_normalize`、对称正定矩阵 Cholesky 分解与 `spd_logdet_and_inv`、Godfrey 9 项 Lanczos `lgamma` 与精确 `log_factorial`、马尔可夫链平稳分布求解器、确定性跨端 SplitMix64 + Box-Muller + Knuth/Hörmann PTRS 采样器与 K-means++ 聚类初始化；
+  2. **通用序列隐状态引擎 (`core.mbt`)**：模型无关的 `forward_log`、`backward_log`、因果在线滤波 `compute_filtered_log` / `predict_next_state_proba`、后验平滑 `compute_posteriors_log`、边际转移 `compute_xi_sum_log`、`viterbi_log`、`map_decode` 与 `HmmAuditCertificate` 守恒审计器，既可服务四大内置 HMM 模型，也可作为底座支撑下游自定义发射分布（如语音声学模型、生物序列 HMM、金融波动率状态空间模型与边缘端 Wasm-GC 在线状态估计）；
+  3. **多形态集成路径**：项目遵循 MoonBit 1.0 `moon.mod` + `moon.pkg` 规范并通过洁净打包归档及独立外部消费者 `examples/public_consumer` 三后端验证（待绑定最终账号发布至 `mooncakes.io` 后即可供浏览器 Wasm-GC 应用、Native 服务与下游库引入），同时提供零依赖 `js/` CJS 导出与 8 子命令 `tools/hmm.cjs` 接入现有数据处理与 CI 门禁流水线。
+- **生态查重与相邻包差异对比（2026-12-28 实时核查）**：于 **2026-12-28** 通过自动化概念与同义词扫描（`hmm`/`hmmlearn`/`hidden-markov`/`baum-welch`/`viterbi`/`forward-backward`/`gmmhmm`/`markov`/`crf`）覆盖 `mooncakes.io` 全量索引（**4,936 个包**）及 GitHub `language:MoonBit` 公开仓库，未发现通用生成式隐马尔可夫模型库或 `hmmlearn` 移植竞品。检索到的全部相邻包对比如下：
 
-## 4. 预期使用场景
+| 生态包 / 仓库 | 来源与最新状态 | 建模范式与功能边界 | 与本项目（`moonbit-hmm`）的核心差异 |
+| --- | --- | --- | --- |
+| **`PaperY0/crf@0.3.1`** | `mooncakes.io`（2026-12-06 更新） | 判别式线性链条件随机场（Linear-Chain CRF）离散序列推理（Viterbi / MBR / n-best） | 仅支持判别式离散特征打分与推理，不包含生成式隐马尔可夫联合概率建模，不支持 Baum-Welch EM 无监督参数学习，也不具备连续多元高斯（4 类协方差）、泊松计数或 GMM 发射分布与采样能力 |
+| **`LL124-Arch/mooncrf@0.1.1`** | `mooncakes.io`（2026-11-30 更新） | 判别式线性链 CRF 离散序列标注库 | 同样局限于判别式离散序列标注，缺少生成式 HMM 联合似然、无监督 EM 参数估计、多维连续/计数分布及概率守恒审计能力 |
+| **`vv0101v01/markov`** | GitHub（2026-12-12） | 范畴论 Markov Categories 公理检查器 | 属于形式化/范畴论抽象验证，与隐马尔可夫统计建模、EM 参数估计及真实时序推理无关 |
+| **本项目（`moonport/hmm@0.1.0`）** | 本仓库（待发布至 `mooncakes.io`） | 纯 MoonBit 1.0 生成式 HMM 完整核心套件（`Categorical`/`Gaussian` 4 协方差/`Poisson`/`GMM` 4 协方差） | 覆盖生成式联合概率、无监督 Baum-Welch EM 与多种子 `fit_best`、因果在线滤波 `filter_proba`、连续/计数/混合发射分布、独立 `HmmAuditCertificate` 与三后端 `< 1.6e-12` 独立 Oracle 验证 |
 
-1. **连续多维时序的体制切换检测与离线可视化（`GaussianHMM` / `GMMHMM`）**
-   输入二维或多维金融收益/波动率或工业传感器遥测序列，选择 `Spherical`/`Diag`/`Full`/`Tied` 协方差并调用 `fit`（内建确定性 K-means++ 初始化与 `min_covar` 正定正则化）及 `decode`（Viterbi 或 MAP），一键输出隐状态分割、后验概率、`HmmAuditCertificate` 守恒证书与含状态转移图、EM 收敛曲线和 Viterbi 状态带的单文件离线 SVG 仪表盘。
-2. **离散符号与计数事件流的建模与模型选择（`CategoricalHMM` / `PoissonHMM`）**
-   针对离散行为日志（如赌场/天气/词性标注）或非负整数到达计数（如服务器流量/错误突发），支持多条独立观测序列 `lengths` 批处理、Dirichlet / `min_prob` / Gamma 平滑防零崩溃、`params` 选择性冻结部分参数、左到右（Bakis）结构零保持以及基于 `aic` / `bic` 的隐状态数选择。
-3. **跨端可复现推理与 CI 概率守恒门禁（`HmmAuditCertificate` + `tools/hmm.cjs`）**
-   利用 SplitMix64 + Box-Muller + Knuth/Hörmann PTRS 确定性采样与严格 JSON 往返序列化，在 JS、Wasm-GC、Native 三端实现 `< 1e-14` 级别数值一致；配合 `tools/hmm.cjs audit/fit/decode/svg`（支持 `"schema": "moonbit.hmm.v1"`、`--stdin`、`--out`、`--exclusive` 原子写及 `0`/`2`/`3` 确定性退出码）验证模型概率归一化、协方差正定性、前向-后向似然一致性与 EM 单调性。
+## 4. 预期使用场景（3 个跨角色端到端真实案例）
 
-## 5. 拟实现的核心功能（均已实现并通过验证）
+1. **地球物理/AIOps 计数事件流的真实历史数据模型选择与在线状态估计（`PoissonHMM` + 真实 USGS 1900–2006 地震数据）**
+   - **目标用户与问题**：科研分析、工业监控与 AIOps 团队需要识别非负整数计数序列（地震频次、服务器错误突发、请求到达率）背后的隐状态体制数，并在无未来信息泄露下实时估计当前状态。
+   - **真实公开案例与可复现输出**：直接内置美国地质调查局（USGS，`earthquake.usgs.gov`）1900–2006 年全球 7 级以上大地震年频次序列（$T = 107$ 年，公有领域 `17 U.S.C. § 105`，亦为 `hmmlearn` 官方 `PoissonHMM` 基准数据集，位于 `examples/usgs_earthquakes_poisson.json` 与 `benchmark_usgs_earthquakes`）。执行 `moon run cmd/main --target wasm-gc` 或 `node tools/hmm.cjs filter examples/usgs_earthquakes_poisson.json`：多种子 `fit_best` 实测 3 状态（Quiet/Moderate/Active）模型将 BIC 从单状态 i.i.d. 泊松的 **`788.51`** 显著降至 **`708.46`**（$\Delta\text{BIC} = -80.05$，`LL = -328.53`，`certified = true`），同时 `filter_proba` + `predict_next_state_proba` 输出严格因果的逐年滤波后验与下一年体制预测分布（末帧与平滑后验误差 `< 1e-12`）。
+2. **连续多维时序的体制切换检测与浏览器/离线可视化仪表盘（`GaussianHMM` / `GMMHMM` + `svg.mbt`）**
+   - **目标用户与问题**：量化研究、工业设备振动/传感器遥测与 Wasm-GC Web 前端工具需要在零 Python 后端依赖下，对二维或多维相关连续序列完成体制识别并直接渲染诊断图表。
+   - **端到端验证与输出**：加载 `examples/regime_gaussian_full.json` 或 `examples/bimodal_gmm.json`，选用 `Spherical`/`Diag`/`Full`/`Tied` 协方差调用 `fit`/`fit_best`（K-means++ 初始化 + `min_covar` 正定保护）与 `decode`（Viterbi/MAP），执行 `moon run cmd/render_svg --target wasm-gc > regimes.svg` 或 `node tools/hmm.cjs svg --fit examples/regime_gaussian_full.json market.svg`，单步输出包含状态转移图、EM 单调收敛曲线、观测波形与 Viterbi 隐状态色带及 `AUDIT CERTIFIED` 徽章的单文件离线 SVG（Native Release 仅 `21.97 ms`）。
+3. **跨端嵌入式库集成与 CI 概率守恒门禁（`examples/public_consumer` + `tools/hmm.cjs`）**
+   - **目标用户与问题**：下游 MoonBit 应用与自动化流水线需要保证 JS、Wasm-GC、Native 三端训练/解码结果一致，且能自动拦截非正定协方差、非法参数或未守恒模型上线。
+   - **端到端验证与输出**：利用 SplitMix64 + Box-Muller + Knuth/Hörmann PTRS 确定性采样与严格防重键/防未知键 JSON 往返编解码，外部消费者 `examples/public_consumer` 在 `js`/`wasm-gc`/`native` 三端实现 `< 1e-10` 漂移并生成逐字节一致的 `10,105 B` SVG；CI 流水线调用 `node tools/hmm.cjs validate/score/filter/decode/fit/sample/audit/svg`（`"schema": "moonbit.hmm.v1"`、`--stdin`、`--out --exclusive` 原子写及 `0`/`2`/`3` 确定性退出码），在非法字段、错误维度或不可达零概率序列上 fail-closed 拦截。
 
-- **数值稳定 Log-Space 推理与线性代数内核 (`math_util.mbt`, `core.mbt`)**：完整实现极值平移 `logsumexp`/`logaddexp`/`log_normalize`、对称正定矩阵 Cholesky 分解与对数行列式/逆矩阵、Godfrey 9 项 Lanczos `lgamma` 与精确 `log_factorial`、部分主元高斯消元+阻尼幂迭代平稳分布求解、确定性 SplitMix64 + Box-Muller + Knuth/Hörmann PTRS 泊松采样器与 K-means++ 初始化；完整实现 log-space Forward、Backward、$\gamma_t(i)$ 后验、$\xi_t(i, j)$ 边际转移期望、Viterbi 与 MAP 解码及多序列 `lengths` 批处理，在 $T=1{,}200$（$\log P < -1{,}500$）长序列零下溢。
+## 5. 拟实现的核心功能与验证边界（均已实现并通过验证）
+
+- **数值稳定 Log-Space 推理、在线滤波与线性代数内核 (`math_util.mbt`, `core.mbt`)**：完整实现极值平移 `logsumexp`/`logaddexp`/`log_normalize`、对称正定矩阵 Cholesky 分解与 `spd_logdet_and_inv`、Godfrey 9 项 Lanczos `lgamma` 与精确 `log_factorial`、部分主元高斯消元+阻尼幂迭代平稳分布求解、确定性 SplitMix64 + Box-Muller + Knuth/Hörmann PTRS 泊松采样器与 K-means++ 初始化；完整实现 log-space Forward、Backward、因果在线滤波 `compute_filtered_log` / `predict_next_state_proba`、$\gamma_t(i)$ 后验、$\xi_t(i, j)$ 边际转移期望、Viterbi 与 MAP 解码及多序列 `lengths` 批处理，在 $T=1{,}200$（$\log P < -1{,}500$）长序列零下溢，所有公开底层函数对非法或越界维度均 fail-closed 返回 `Err`。
 - **四大高频核心 MLE/EM 离散与连续模型 (`categorical.mbt`, `gaussian.mbt`, `poisson.mbt`, `gmm.mbt`)**：
-  - `CategoricalHMM`：离散观测、Dirichlet 先验与 `min_prob` 平滑、`params` 选择性冻结、结构零保持、`score`/`score_samples`/`decode`/`predict`/`predict_proba`/`fit`/`sample`/`aic`/`bic`/`stationary_distribution`/`audit`。
-  - `GaussianHMM`：支持全部 4 种协方差（`Spherical`/`Diag`/`Full`/`Tied`）、中心化协方差 M-step 消除灾难性抵消、`min_covar` 正定保护（含共线/病态矩阵递进抖动与严格 SPD 对角回退）、K-means++ 初始化与共轭先验。
-  - `PoissonHMM`：多维非负整数计数、`lambda=0` 边界精确处理、Gamma 先验与精确大/小 $\lambda$ 采样。
-  - `GMMHMM`：每状态 $M$ 个高斯混合分量（支持 `Spherical`/`Diag`/`Full`/`Tied` 4 类协方差）、双层 K-means++ 初始化与对数空间分量责任度 $\gamma_t(i, m)$。
-- **独立守恒审计、严格 JSON 往返、SVG 可视化与生产 CLI (`json_codec.mbt`, `svg.mbt`, `js/`, `tools/hmm.cjs`)**：独立 `HmmAuditCertificate` 校验初始/转移/发射归一化、Cholesky SPD、后验归一化、$\sum_j \xi_t(i,j)=\gamma_t(i)$、$|\log P_{\text{fwd}}-\log P_{\text{bwd}}|$ 与 EM 单调性；提供防重复键且兼容 UTF-8 BOM/CRLF 的严格 JSON 编解码与 XML 转义三面板 SVG 渲染器；提供 `cmd/main`、`cmd/audit_suite`、`cmd/render_svg` 与 27 项契约测试通过的零依赖 Node CLI `tools/hmm.cjs`；核心库及 `js/` 桥接层全程零 `unwrap()` panic 路径。
-- **全量验证数据与明确非目标边界**：基于 `moonc v1.0.0-rc3+59b6157b9`，三后端 **41 项** MoonBit 测试（含 7 项白盒不变式、13 项边界与数值稳定性诊断、5 项综合场景与 4 项 `README.mbt.md` 可执行 `mbt check` 文档测试，`--deny-warn` 零警告）、`moonc >= 1.0.0-rc1` 门禁、`moon fmt --check`、`.mbti` 接口快照检查、Mooncakes 包归档 + 9 项对抗变异拒绝门禁、27 项 CLI 契约测试、独立外部消费者 `examples/public_consumer` 三后端实跑全部通过；**独立 Python+NumPy+SciPy Clean-Room 对照内核覆盖全部 8 组模型/协方差配置，全局最大数值误差 `6.395e-14`，JS/Wasm-GC/Native 三后端最大漂移 `3.553e-15`**，Native Release `cmd/audit_suite` 端到端耗时仅 **`13.69 ms`**（`cmd/main` `54.22 ms`、`cmd/render_svg` `24.75 ms`）；CI 同时自动安装真实上游 `hmmlearn` 进行端到端交叉验证（详见 `VALIDATION.md`）。本项目聚焦上述四大核心 MLE/EM 模型，变分贝叶斯 `vhmm`、多试验计数 `MultinomialHMM` 与 GPU 加速明确列为非目标扩展，不纳入本版本承诺范围。
+  - `CategoricalHMM`：离散观测、Dirichlet 先验与 `min_prob` 平滑、`params` 选择性冻结（非法 flag 严格拒收）、结构零保持、`score`/`score_samples`/`filter_proba`/`decode`/`predict`/`predict_proba`/`fit`/`fit_best`/`sample`/`aic`/`bic`/`stationary_distribution`/`audit`。
+  - `GaussianHMM`：支持全部 4 种协方差（`Spherical`/`Diag`/`Full`/`Tied`）、中心化缓存协方差 M-step 消除灾难性抵消、`min_covar` 正定保护（含共线/病态矩阵递进抖动与严格 SPD 对角回退）、K-means++ 初始化、共轭先验、`filter_proba` 与 `fit_best`。
+  - `PoissonHMM`：多维非负整数计数、`lambda=0` 边界精确处理、Gamma 先验、大/小 $\lambda$ 采样、`filter_proba`、`fit_best` 及内置真实 USGS 1900–2006 地震基准 `benchmark_usgs_earthquakes`。
+  - `GMMHMM`：每状态 $M$ 个高斯混合分量（完整支持 `Spherical`/`Diag`/`Full`/`Tied` 4 类协方差）、双层 K-means++ 初始化、对数空间分量责任度 $\gamma_t(i, m)$、`filter_proba` 与 `fit_best`。
+- **Fail-Closed 守恒审计、严格 JSON 往返、SVG 可视化与生产 CLI (`json_codec.mbt`, `svg.mbt`, `js/`, `tools/hmm.cjs`)**：独立 `HmmAuditCertificate` 校验初始/转移/发射归一化、Cholesky SPD、后验归一化、$\sum_j \xi_t(i,j)=\gamma_t(i)$、$|\log P_{\text{fwd}}-\log P_{\text{bwd}}|$ 与 fail-closed EM 单调性（非有限似然或空序列严格判失败）；JSON 编解码器拒绝重复键、未知字段、声明维度冲突、32 位整数溢出并支持全范围 64 位 `UInt64` 种子无损往返且兼容 UTF-8 BOM/CRLF；三面板 SVG 渲染器对空输入/非有限值零 `NaN` 防护并做 XML 转义；提供 `cmd/main`、`cmd/audit_suite`、`cmd/render_svg` 与 33 项契约测试通过的零依赖 Node CLI `tools/hmm.cjs`（8 子命令含 `filter`）；核心库及 `js/` 桥接层全程零 `unwrap()` panic 路径。
+- **全量验证数据与明确非目标边界**：基于 `moonc v1.0.0-rc3+59b6157b9`，三后端 **48 项** MoonBit 测试（含 7 项白盒不变式、16 项边界/安全/数值稳定性诊断、8 项综合与真实 USGS 地震模型选择测试及 5 项 `README.mbt.md` 可执行 `mbt check` 文档测试，`--deny-warn` 零警告）、`moonc >= 1.0.0-rc1` 门禁、`moon fmt --check`、`.mbti` 接口快照检查、Mooncakes 包归档 + 9 项对抗变异拒绝门禁、33 项 CLI 契约测试、独立外部消费者 `examples/public_consumer` 三后端实跑全部通过；**独立 Python+NumPy+SciPy Clean-Room 对照内核覆盖全部 11 组模型/协方差配置（含全部 4 类 `GaussianHMM`、全部 4 类 `GMMHMM`、`CategoricalHMM`、`PoissonHMM` 与真实 107 年 USGS 地震 10 步 EM + 因果滤波），10 组核心模型最大误差 `6.395e-14`（11 组全局最大误差 `1.535e-12`），10 组三后端最大漂移 `3.997e-15`（11 组全局 `1.137e-12`）**；5 轮中位 Native Release 耗时：`cmd/audit_suite`（11 组含全 4 类 GMM 与 USGS）仅 **`18.64 ms`**、`cmd/render_svg` **`21.97 ms`**、`cmd/main`（5 组完整基准含 USGS）**`54.83 ms`**；CI 同时自动安装真实上游 `hmmlearn` 进行全 11 组端到端交叉验证（详见 `VALIDATION.md`）。本项目聚焦上述四大核心 MLE/EM 模型，变分贝叶斯 `vhmm`、多试验计数 `MultinomialHMM` 与 GPU 加速明确列为规范外非目标扩展，不纳入本版本承诺范围。
 
 ## 6. 项目移植与原创工程说明
 
-本项目以 **`hmmlearn/hmmlearn`**（v0.3.3，BSD-3-Clause）四大核心 MLE/EM 模型为算法规范与 API 对标蓝本，所有 MoonBit 源码、数值线性代数/特殊函数模块、对数空间推理与 EM 内核、独立概率守恒审计证书 `HmmAuditCertificate`、防重键 JSON 编解码器、离线三面板 SVG 渲染器、hardened Node CLI 及独立 Python+SciPy 对照验证框架均为纯 MoonBit 1.0 Clean-Room 独立实现，未拷贝上游 C++/Cython/Python 源码或链接外部运行时库。
+本项目以 **`hmmlearn/hmmlearn`**（v0.3.3，BSD-3-Clause）四大核心 MLE/EM 模型为算法规范与 API 对标蓝本，所有 MoonBit 源码、数值线性代数/特殊函数模块、对数空间推理/因果在线滤波/多种子 EM 内核、独立概率守恒审计证书 `HmmAuditCertificate`、fail-closed JSON 编解码器、离线三面板 SVG 渲染器、hardened Node CLI 及 11 组独立 Python+SciPy 对照验证框架均为纯 MoonBit 1.0 Clean-Room 独立实现，未拷贝上游 C++/Cython/Python 源码或链接外部运行时库。
 
 ## 7. 依赖与开源合规说明
 
 - **运行时依赖**：无第三方依赖（仅依赖 MoonBit 标准库 `moonbitlang/core`）。
-- **上游参考与许可保留**：忠实移植自 **`hmmlearn/hmmlearn`**（`https://github.com/hmmlearn/hmmlearn`，v0.3.3，**BSD-3-Clause License**）。根目录 `NOTICE` 完整保留上游版权与逐字 BSD-3-Clause 许可条款，`SOURCES.md` 详列算法文献与原创合成基准数据溯源。
-- **离线验证依赖（未链接、未随包分发）**：`Python 3 + NumPy + SciPy`（`BSD-3-Clause`）及 CI 可选安装的 `hmmlearn`（`BSD-3-Clause`），仅在 `verification/verify_oracle.py` 中作为独立对照测试进程运行。
+- **上游参考与许可保留**：忠实移植自 **`hmmlearn/hmmlearn`**（`https://github.com/hmmlearn/hmmlearn`，v0.3.3，**BSD-3-Clause License**）。根目录 `NOTICE` 完整保留上游版权与逐字 BSD-3-Clause 许可条款。
+- **测试数据三级溯源（详见 `SOURCES.md` 与 `NOTICE`）**：
+  - **Category A（原创合成，Apache-2.0）**：`examples/casino_categorical.json`、`weather_categorical.json`、`regime_gaussian_full.json`、`regime_gaussian_diag.json`、`counts_poisson.json`、`bimodal_gmm.json` 及 `benchmarks.mbt` 对应生成器；
+  - **Category B（公有领域，17 U.S.C. § 105）**：`examples/usgs_earthquakes_poisson.json` 与 `benchmark_usgs_earthquakes()`，采用美国地质调查局（USGS，`earthquake.usgs.gov`）1900–2006 年全球 $M \ge 7.0$ 大地震年频次历史观测记录（美国联邦政府公有领域事实观测数据）；
+  - **Category C（离线对照与文献，未链接、未随包分发）**：`Python 3 + NumPy + SciPy`（`BSD-3-Clause`）及 CI 自动安装的 `hmmlearn`（`BSD-3-Clause`），仅在 `verification/verify_oracle.py` 中作为独立对照测试进程运行。
 - **本项目许可证**：**`Apache-2.0`**（根目录 `LICENSE` 为 OSI 官方 11,358 字节逐字节原文，SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`，已通过 `.gitattributes` 锁定 LF 行尾，并由 `tools/verify-package.py` 与 `verification/verify_oracle.py` 持续校验）。
 
 ## 8. 仓库信息与验证状态
 
-- **模块名**：`moonport/hmm@0.1.0`（仓库地址：`https://github.com/moonport/moonbit-hmm`）
+- **模块名与发布状态**：当前本地占位模块名为 `moonport/hmm@0.1.0`（尚未绑定个人 GitHub 仓库与发布至 `mooncakes.io`；正式提交与验收前将绑定参赛者真实账号、推送公开仓库并执行 `moon publish` 实发验证后再启用 `moon add`）。
 - **本地目录**：`c:\Users\naxida\Desktop\AI\黑客松\moonbit-hmm`
-- **提交与门禁状态**：本地 `main` 分支采用分阶段清晰提交记录（**11 个有效提交**，零大包 dump、零空提交），已基于 `moonc v1.0.0-rc3+59b6157b9` 通过本地全量 16 项门禁（`check-moonc-version.py`、`moon fmt --check`、`moon info`、`moon check --target all --deny-warn`、41 项三后端测试、三后端 Release 构建、`moon package --list` + 9 项变异拒绝门禁、27 项 CLI 契约、独立外部包三后端实跑、全部 `cmd/*` 实跑及独立 NumPy/SciPy 对照验证），工作区 `git diff --exit-code` 洁净。
+- **提交与门禁状态**：本地 `main` 分支采用分阶段清晰提交记录（**12 个有效提交**，零大包 dump、零空提交），已基于 `moonc v1.0.0-rc3+59b6157b9` 通过本地全量门禁（`check-moonc-version.py`、`moon fmt --check`、`moon info`、`moon check --target all --deny-warn`、48 项三后端测试含 5 项 `README.mbt.md` 文档测试、三后端 Release 构建、`moon package --list` + 9 项变异拒绝门禁、33 项 CLI 契约、独立外部包 `examples/public_consumer` 三后端实跑、全部 `cmd/*` 实跑及 11 组独立 NumPy/SciPy 对照验证），工作区 `git diff --exit-code` 洁净。

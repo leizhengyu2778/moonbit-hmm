@@ -128,12 +128,15 @@ pub fn validate_workload_json(workload_text : String) -> String {
 ///|
 fn score_envelope(
   ss : @hmm.ScoreSamplesResult,
-  aic_res : Result[Double, @hmm.HmmError],
-  bic_res : Result[Double, @hmm.HmmError],
+  n_free_params : Int32,
+  n_samples : Int32,
   pi_res : Result[Array[Double], @hmm.HmmError],
 ) -> Json {
-  match (aic_res, bic_res, pi_res) {
-    (Ok(aic), Ok(bic), Ok(pi)) =>
+  let aic = -2.0 * ss.log_prob + 2.0 * n_free_params.to_double()
+  let bic = -2.0 * ss.log_prob +
+    n_free_params.to_double() * @hmm.safe_log(n_samples.to_double())
+  match pi_res {
+    Ok(pi) =>
       {
         "ok": ToJson::to_json(true),
         "schema": ToJson::to_json(SCHEMA_V1),
@@ -143,7 +146,7 @@ fn score_envelope(
         "bic": ToJson::to_json(bic),
         "stationary_distribution": ToJson::to_json(pi),
       }
-    (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => error_envelope(e)
+    Err(e) => error_envelope(e)
   }
 }
 
@@ -162,8 +165,8 @@ pub fn score_workload_json(workload_text : String) -> String {
             Ok(ss) =>
               score_envelope(
                 ss,
-                m.aic(obs, lengths?=wl.lengths),
-                m.bic(obs, lengths?=wl.lengths),
+                m.n_free_params(),
+                obs.length(),
                 m.stationary_distribution(),
               )
           }
@@ -173,8 +176,8 @@ pub fn score_workload_json(workload_text : String) -> String {
             Ok(ss) =>
               score_envelope(
                 ss,
-                m.aic(obs, lengths?=wl.lengths),
-                m.bic(obs, lengths?=wl.lengths),
+                m.n_free_params(),
+                obs.length(),
                 m.stationary_distribution(),
               )
           }
@@ -184,8 +187,8 @@ pub fn score_workload_json(workload_text : String) -> String {
             Ok(ss) =>
               score_envelope(
                 ss,
-                m.aic(obs, lengths?=wl.lengths),
-                m.bic(obs, lengths?=wl.lengths),
+                m.n_free_params(),
+                obs.length(),
                 m.stationary_distribution(),
               )
           }
@@ -195,10 +198,71 @@ pub fn score_workload_json(workload_text : String) -> String {
             Ok(ss) =>
               score_envelope(
                 ss,
-                m.aic(obs, lengths?=wl.lengths),
-                m.bic(obs, lengths?=wl.lengths),
+                m.n_free_params(),
+                obs.length(),
                 m.stationary_distribution(),
               )
+          }
+        _ =>
+          error_envelope(
+            @hmm.JsonSchemaError("observations type does not match model_type"),
+          )
+      }
+  }
+  out.stringify()
+}
+
+///|
+fn filter_envelope(
+  filtered : Array[Array[Double]],
+  transmat : Array[Array[Double]],
+) -> Json {
+  if filtered.is_empty() {
+    return error_envelope(
+      @hmm.InvalidObservation("observation sequence must be non-empty"),
+    )
+  }
+  let last = filtered[filtered.length() - 1]
+  match @hmm.predict_next_state_proba(last, transmat) {
+    Err(e) => error_envelope(e)
+    Ok(next_proba) =>
+      {
+        "ok": ToJson::to_json(true),
+        "schema": ToJson::to_json(SCHEMA_V1),
+        "filtered": ToJson::to_json(filtered),
+        "next_state_proba": ToJson::to_json(next_proba),
+      }
+  }
+}
+
+///|
+/// Run causal online forward filtering P(z_t | x_0..x_t) and 1-step-ahead state prediction.
+#export_name("filter_workload_json")
+pub fn filter_workload_json(workload_text : String) -> String {
+  let clean = strip_bom(workload_text)
+  let out : Json = match @hmm.HmmWorkload::from_json_string(clean) {
+    Err(e) => error_envelope(e)
+    Ok(wl) =>
+      match (wl.model, wl.observations) {
+        (@hmm.Categorical(m), @hmm.CategoricalObs(obs)) =>
+          match m.filter_proba(obs, lengths?=wl.lengths) {
+            Err(e) => error_envelope(e)
+            Ok(f) => filter_envelope(f, m.transmat)
+          }
+        (@hmm.Gaussian(m), @hmm.ContinuousObs(obs)) =>
+          match m.filter_proba(obs, lengths?=wl.lengths) {
+            Err(e) => error_envelope(e)
+            Ok(f) => filter_envelope(f, m.transmat)
+          }
+        (@hmm.Poisson(m), @hmm.CountObs(obs)) =>
+          match m.filter_proba(obs, lengths?=wl.lengths) {
+            Err(e) => error_envelope(e)
+            Ok(f) => filter_envelope(f, m.transmat)
+          }
+        (@hmm.Gmm(m), @hmm.ContinuousObs(obs)) =>
+          match m.filter_proba(obs, lengths?=wl.lengths) {
+            Err(e) => error_envelope(e)
+            Ok(f) => filter_envelope(f, m.transmat)
           }
         _ =>
           error_envelope(

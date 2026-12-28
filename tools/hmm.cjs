@@ -12,6 +12,7 @@ Usage:
   node tools/hmm.cjs --help
   node tools/hmm.cjs validate [--stdin] [--out <file> [--exclusive]] <workload.json | ->
   node tools/hmm.cjs score    [--stdin] [--out <file> [--exclusive]] <workload.json | ->
+  node tools/hmm.cjs filter   [--stdin] [--out <file> [--exclusive]] <workload.json | ->
   node tools/hmm.cjs decode   [--stdin] [--algorithm viterbi|map] [--out <file> [--exclusive]] <workload.json | ->
   node tools/hmm.cjs fit      [--stdin] [--out <file> [--exclusive]] <workload.json | ->
   node tools/hmm.cjs sample   [--stdin] [--out <file> [--exclusive]] <workload.json | -> <n_samples> [seed]
@@ -230,6 +231,14 @@ function main() {
     writeStdoutAndExit(resStr + "\n", code);
   } else if (cmd === "score") {
     const resStr = core.score_workload_json(workloadText);
+    const parsed = JSON.parse(resStr);
+    const code = parsed.ok ? 0 : 2;
+    if (outPath && parsed.ok) {
+      writeFileOutput(outPath, resStr + "\n", exclusive);
+    }
+    writeStdoutAndExit(resStr + "\n", code);
+  } else if (cmd === "filter") {
+    const resStr = core.filter_workload_json(workloadText);
     const parsed = JSON.parse(resStr);
     const code = parsed.ok ? 0 : 2;
     if (outPath && parsed.ok) {
