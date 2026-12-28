@@ -373,12 +373,19 @@ def py_eval_and_em(
 # =============================================================================
 # 3. Execute MoonBit `cmd/audit_suite` across JS, Wasm-GC, and Native
 # =============================================================================
+def resolve_native_binary(rel_base: str) -> str:
+    for suffix in (".exe", ""):
+        cand = ROOT / f"{rel_base}{suffix}"
+        if cand.is_file():
+            return str(cand)
+    return str(ROOT / f"{rel_base}.exe")
+
+
 def run_backend_audit_suite() -> Dict[str, Dict[str, Any]]:
-    exe_ext = ".exe" if os.name == "nt" else ""
     cmds = {
         "js": ["node", str(ROOT / "_build/js/release/build/cmd/audit_suite/audit_suite.js")],
         "wasm-gc": ["moonrun", str(ROOT / "_build/wasm-gc/release/build/cmd/audit_suite/audit_suite.wasm")],
-        "native": [str(ROOT / f"_build/native/release/build/cmd/audit_suite/audit_suite{exe_ext}")],
+        "native": [resolve_native_binary("_build/native/release/build/cmd/audit_suite/audit_suite")],
     }
     outputs = {}
     for target, cmd in cmds.items():

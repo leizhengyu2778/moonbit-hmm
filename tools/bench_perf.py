@@ -24,23 +24,30 @@ def bench(cmd: list[str], runs: int = 5) -> float:
     return statistics.median(samples)
 
 
+def resolve_native_binary(rel_base: str) -> str:
+    for suffix in (".exe", ""):
+        cand = ROOT / f"{rel_base}{suffix}"
+        if cand.is_file():
+            return str(cand)
+    return str(ROOT / f"{rel_base}.exe")
+
+
 def main() -> int:
-    exe_ext = ".exe" if os.name == "nt" else ""
     workloads = {
         "cmd/main (5 workloads EM + decode + USGS + audit)": {
             "js": ["node", str(ROOT / "_build/js/release/build/cmd/main/main.js")],
             "wasm-gc": ["moonrun", str(ROOT / "_build/wasm-gc/release/build/cmd/main/main.wasm")],
-            "native": [str(ROOT / f"_build/native/release/build/cmd/main/main{exe_ext}")],
+            "native": [resolve_native_binary("_build/native/release/build/cmd/main/main")],
         },
         "cmd/audit_suite (11 configs incl. GMM-4 & USGS)": {
             "js": ["node", str(ROOT / "_build/js/release/build/cmd/audit_suite/audit_suite.js")],
             "wasm-gc": ["moonrun", str(ROOT / "_build/wasm-gc/release/build/cmd/audit_suite/audit_suite.wasm")],
-            "native": [str(ROOT / f"_build/native/release/build/cmd/audit_suite/audit_suite{exe_ext}")],
+            "native": [resolve_native_binary("_build/native/release/build/cmd/audit_suite/audit_suite")],
         },
         "cmd/render_svg (3-regime Full Gaussian EM + SVG)": {
             "js": ["node", str(ROOT / "_build/js/release/build/cmd/render_svg/render_svg.js")],
             "wasm-gc": ["moonrun", str(ROOT / "_build/wasm-gc/release/build/cmd/render_svg/render_svg.wasm")],
-            "native": [str(ROOT / f"_build/native/release/build/cmd/render_svg/render_svg{exe_ext}")],
+            "native": [resolve_native_binary("_build/native/release/build/cmd/render_svg/render_svg")],
         },
     }
     print(f"{'Workload':55s} | {'JS (ms)':>10s} | {'Wasm-GC (ms)':>12s} | {'Native (ms)':>11s}")
