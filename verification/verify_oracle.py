@@ -2,7 +2,7 @@
 """
 Independent Clean-Room Python + NumPy + SciPy Verification Oracle, Optional Upstream
 `hmmlearn` Cross-Verification, 3-Backend Parity Harness, and License Integrity Gate
-for `moonport/hmm` (`moonbit-hmm`).
+for `leizhengyu2778/hmm` (`moonbit-hmm`).
 
 Verifies:
 1. Byte-for-byte OSI Apache-2.0 LICENSE integrity (SHA-256) and upstream hmmlearn NOTICE.

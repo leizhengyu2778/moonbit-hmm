@@ -1,10 +1,10 @@
 ///|
-/// Runnable engineering demonstration of all four HMM families in `moonport/hmm`:
+/// Runnable engineering demonstration of all four HMM families in `leizhengyu2778/hmm`:
 /// CategoricalHMM (Dishonest Casino), GaussianHMM (3-Regime Market Switching),
 /// PoissonHMM (Server Count Bursts), and GMMHMM (Bimodal Sensor Telemetry).
 fn main {
   println(
-    "=== MoonBit HMM (moonport/hmm) — Pure MoonBit 1.0 Port of hmmlearn ===",
+    "=== MoonBit HMM (leizhengyu2778/hmm) — Pure MoonBit 1.0 Port of hmmlearn ===",
   )
 
   // 1. Classic Occasionally Dishonest Casino (CategoricalHMM)

@@ -1,4 +1,4 @@
-# MoonBit HMM (`moonport/hmm`)
+# MoonBit HMM (`leizhengyu2778/hmm`)
 
 > **A faithful, zero-dependency pure MoonBit 1.0 port of [`hmmlearn/hmmlearn`](https://github.com/hmmlearn/hmmlearn) (BSD-3-Clause)** — implementing `CategoricalHMM`, `GaussianHMM` (`Spherical`/`Diag`/`Full`/`Tied`), `PoissonHMM`, and `GMMHMM` with log-space inference, Baum-Welch EM, auditable probability-conservation certificates, strict JSON round-trip, offline SVG visualization, and full `js` / `wasm-gc` / `native` parity.
 
@@ -27,7 +27,7 @@
 
 ## Installation
 
-Requires `moonc >= 1.0.0-rc1` (verified on `moonc v1.0.0-rc3+59b6157b9`). Once published to `mooncakes.io` under the final contributor namespace, install with `moon add <account>/hmm@0.1.0`; for local workspace development, see [`examples/public_consumer`](examples/public_consumer/main.mbt) (`moon work` integration) and [`README.mbt.md`](README.mbt.md) (5 executable `mbt check` API examples).
+Requires `moonc >= 1.0.0-rc1` (verified on `moonc v1.0.0-rc3+59b6157b9`). Once published to `mooncakes.io` under `leizhengyu2778/hmm`, install with `moon add leizhengyu2778/hmm@0.1.0`; for local workspace development, see [`examples/public_consumer`](examples/public_consumer/main.mbt) (`moon work` integration) and [`README.mbt.md`](README.mbt.md) (5 executable `mbt check` API examples).
 
 ---
 
@@ -88,7 +88,7 @@ moon run cmd/render_svg --target wasm-gc > regimes.svg
 Expected `cmd/main` output:
 
 ```text
-=== MoonBit HMM (moonport/hmm) — Pure MoonBit 1.0 Port of hmmlearn ===
+=== MoonBit HMM (leizhengyu2778/hmm) — Pure MoonBit 1.0 Port of hmmlearn ===
 [1] CategoricalHMM (Casino, T=160): viterbi_acc=140/160, EM_iters=60, LL=-258.83274445467396, certified=true
 [2] GaussianHMM Full (Market Regimes, T=180, D=2): viterbi_acc=171/180, EM_iters=60, LL=-454.30572806764474, spd_ok=true, certified=true
 [3] PoissonHMM (Server Counts, T=150, D=2): viterbi_acc=149/150, EM_iters=6, LL=-545.2559085123814, certified=true

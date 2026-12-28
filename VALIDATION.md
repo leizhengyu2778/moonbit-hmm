@@ -1,6 +1,6 @@
 # Validation & Verification Report (`VALIDATION.md`)
 
-This document records the reproducible verification matrix, numerical accuracy evidence, release performance benchmarks, package integrity gates, and explicit compatibility boundaries for **`moonport/hmm` (`moonbit-hmm`) `v0.1.0`**.
+This document records the reproducible verification matrix, numerical accuracy evidence, release performance benchmarks, package integrity gates, and explicit compatibility boundaries for **`leizhengyu2778/hmm` (`moonbit-hmm`) `v0.1.0`**.
 
 ---
 
@@ -80,7 +80,7 @@ Every push and pull request enforces these gates in [`.github/workflows/ci.yml`]
 3. **Zero-Warning Multi-Target Typecheck, Tests & Release Builds**: `moon check --target all --deny-warn`, 48 tests across `js`/`wasm-gc`/`native` with `--deny-warn`, and release builds on all 3 targets.
 4. **Mooncakes Package & 9-Mutant Gate ([`tools/verify-package.py`](tools/verify-package.py) + [`tools/ci-package.py`](tools/ci-package.py))**: Builds the publishable `.zip` via `moon package --list`, verifies byte-for-byte match of all MoonBit sources & required files (including `examples/usgs_earthquakes_poisson.json`), verifies verbatim OSI Apache-2.0 `LICENSE` SHA-256 and `NOTICE` upstream BSD-3-Clause attribution, and confirms 9 adversarial mutated archives are all rejected.
 5. **Hardened Node.js CLI Contract Suite ([`tools/ci-consumers.py`](tools/ci-consumers.py))**: **33 real subprocess checks** exercising versioned `"schema": "moonbit.hmm.v1"`, all 8 subcommands (`validate`, `score`, `filter`, `decode` Viterbi/MAP, `fit`, `sample`, `audit`, `svg --fit`), the real-world USGS Earthquakes workload, fail-closed rejection of unknown JSON keys / mismatched `n_components` / invalid `fit_options.params`, `--stdin` (with and without `-`), UTF-8 BOM stripping, empty stdin & invalid UTF-8 rejection, `--out` + `--exclusive` atomic publish & collision refusal, Unicode/CJK directory paths & cross-CWD invocation, and deterministic exit codes (`0` / `2` / `3`).
-6. **Standalone External Public-Package Consumer ([`examples/public_consumer`](examples/public_consumer) via [`tools/ci-public-consumer.py`](tools/ci-public-consumer.py))**: Imports `"moonport/hmm@0.1.0"` inside an isolated `moon work` workspace and verifies exact parity across `js`, `wasm-gc`, and `native` (`svg = 10,105 B`, causal `filter_proba`, and all 4 fitted models certified with `< 1e-10` cross-backend drift).
+6. **Standalone External Public-Package Consumer ([`examples/public_consumer`](examples/public_consumer) via [`tools/ci-public-consumer.py`](tools/ci-public-consumer.py))**: Imports `"leizhengyu2778/hmm@0.1.0"` inside an isolated `moon work` workspace and verifies exact parity across `js`, `wasm-gc`, and `native` (`svg = 10,105 B`, causal `filter_proba`, and all 4 fitted models certified with `< 1e-10` cross-backend drift).
 
 ---
 

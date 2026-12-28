@@ -2,7 +2,7 @@
 
 ## 1. 项目名称
 
-MoonBit HMM：`hmmlearn` 隐马尔可夫模型库的纯 MoonBit 1.0 忠实移植与可审计概率推理内核（当前本地模块名 `moonport/hmm`，上线前绑定最终发布账号）
+MoonBit HMM：`hmmlearn` 隐马尔可夫模型库的纯 MoonBit 1.0 忠实移植与可审计概率推理内核（模块名 `leizhengyu2778/hmm`）
 
 ## 2. 项目简介
 
@@ -22,7 +22,7 @@ MoonBit HMM 是面向经典 Python 概率图模型库 **`hmmlearn/hmmlearn`**（
 | **`PaperY0/crf@0.3.1`** | `mooncakes.io`（2026-12-06 更新） | 判别式线性链条件随机场（Linear-Chain CRF）离散序列推理（Viterbi / MBR / n-best） | 仅支持判别式离散特征打分与推理，不包含生成式隐马尔可夫联合概率建模，不支持 Baum-Welch EM 无监督参数学习，也不具备连续多元高斯（4 类协方差）、泊松计数或 GMM 发射分布与采样能力 |
 | **`LL124-Arch/mooncrf@0.1.1`** | `mooncakes.io`（2026-11-30 更新） | 判别式线性链 CRF 离散序列标注库 | 同样局限于判别式离散序列标注，缺少生成式 HMM 联合似然、无监督 EM 参数估计、多维连续/计数分布及概率守恒审计能力 |
 | **`vv0101v01/markov`** | GitHub（2026-12-12） | 范畴论 Markov Categories 公理检查器 | 属于形式化/范畴论抽象验证，与隐马尔可夫统计建模、EM 参数估计及真实时序推理无关 |
-| **本项目（`moonport/hmm@0.1.0`）** | 本仓库（待发布至 `mooncakes.io`） | 纯 MoonBit 1.0 生成式 HMM 完整核心套件（`Categorical`/`Gaussian` 4 协方差/`Poisson`/`GMM` 4 协方差） | 覆盖生成式联合概率、无监督 Baum-Welch EM 与多种子 `fit_best`、因果在线滤波 `filter_proba`、连续/计数/混合发射分布、独立 `HmmAuditCertificate` 与三后端 `< 1.6e-12` 独立 Oracle 验证 |
+| **本项目（`leizhengyu2778/hmm@0.1.0`）** | `https://github.com/leizhengyu2778/moonbit-hmm`（待发布至 `mooncakes.io`） | 纯 MoonBit 1.0 生成式 HMM 完整核心套件（`Categorical`/`Gaussian` 4 协方差/`Poisson`/`GMM` 4 协方差） | 覆盖生成式联合概率、无监督 Baum-Welch EM 与多种子 `fit_best`、因果在线滤波 `filter_proba`、连续/计数/混合发射分布、独立 `HmmAuditCertificate` 与三后端 `< 1.6e-12` 独立 Oracle 验证 |
 
 ## 4. 预期使用场景（3 个跨角色端到端真实案例）
 
@@ -63,6 +63,6 @@ MoonBit HMM 是面向经典 Python 概率图模型库 **`hmmlearn/hmmlearn`**（
 
 ## 8. 仓库信息与验证状态
 
-- **模块名与发布状态**：当前本地占位模块名为 `moonport/hmm@0.1.0`（尚未绑定个人 GitHub 仓库与发布至 `mooncakes.io`；正式提交与验收前将绑定参赛者真实账号、推送公开仓库并执行 `moon publish` 实发验证后再启用 `moon add`）。
-- **本地目录**：`c:\Users\naxida\Desktop\AI\黑客松\moonbit-hmm`
-- **提交与门禁状态**：本地 `main` 分支采用分阶段清晰提交记录（**12 个有效提交**，零大包 dump、零空提交），已基于 `moonc v1.0.0-rc3+59b6157b9` 通过本地全量门禁（`check-moonc-version.py`、`moon fmt --check`、`moon info`、`moon check --target all --deny-warn`、48 项三后端测试含 5 项 `README.mbt.md` 文档测试、三后端 Release 构建、`moon package --list` + 9 项变异拒绝门禁、33 项 CLI 契约、独立外部包 `examples/public_consumer` 三后端实跑、全部 `cmd/*` 实跑及 11 组独立 NumPy/SciPy 对照验证），工作区 `git diff --exit-code` 洁净。
+- **仓库地址**：`https://github.com/leizhengyu2778/moonbit-hmm`
+- **模块名与发布状态**：`leizhengyu2778/hmm@0.1.0`（待正式发布至 `mooncakes.io` 后支持 `moon add leizhengyu2778/hmm@0.1.0`）。
+- **提交与门禁状态**：`main` 分支采用分阶段清晰提交记录（**13 个有效提交**，零大包 dump、零空提交），已基于 `moonc v1.0.0-rc3+59b6157b9` 通过全量本地门禁（`check-moonc-version.py`、`moon fmt --check`、`moon info`、`moon check --target all --deny-warn`、48 项三后端测试含 5 项 `README.mbt.md` 文档测试、三后端 Release 构建、`moon package --list` + 9 项变异拒绝门禁、33 项 CLI 契约、独立外部包 `examples/public_consumer` 三后端实跑、全部 `cmd/*` 实跑及 11 组独立 NumPy/SciPy 对照验证），工作区 `git diff --exit-code` 洁净。

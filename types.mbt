@@ -1,5 +1,5 @@
 ///|
-/// Structured error type returned by all `moonport/hmm` APIs on invalid parameters,
+/// Structured error type returned by all `leizhengyu2778/hmm` APIs on invalid parameters,
 /// malformed observations, numerical failures, or strict JSON schema violations.
 #derive(Debug, Eq, ToJson)
 pub(all) enum HmmError {

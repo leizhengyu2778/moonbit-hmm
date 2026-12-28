@@ -1,5 +1,5 @@
 ///|
-/// Standalone external consumer verifying the public `moonport/hmm` API across
+/// Standalone external consumer verifying the public `leizhengyu2778/hmm` API across
 /// JS, Wasm-GC, and Native backends inside an isolated `moon work` workspace.
 fn main {
   // 1. CategoricalHMM round-trip, EM fit, Viterbi & MAP, and Audit

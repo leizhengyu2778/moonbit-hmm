@@ -1,10 +1,10 @@
-name = "moonport/hmm"
+name = "leizhengyu2778/hmm"
 
 version = "0.1.0"
 
 readme = "README.md"
 
-repository = "https://github.com/moonport/moonbit-hmm"
+repository = "https://github.com/leizhengyu2778/moonbit-hmm"
 
 license = "Apache-2.0"
 
