@@ -40,6 +40,14 @@ python3 verification/verify_oracle.py
 - **Global Maximum Numerical Error vs Independent NumPy/SciPy Oracle**: **`1.535e-12`** across all 11 configurations (**`6.395e-14`** across the 10 synthetic model/covariance configs; Viterbi & MAP state paths 100% exact; causal `filter_proba[-1] == posteriors[-1]` exact to `< 1e-12`).
 - **Global Maximum 3-Backend Drift (`js` vs `wasm-gc` vs `native`)**: **`1.137e-12`** across all 11 configurations (**`3.997e-15`** across the 10 synthetic configs).
 - **Audit Certificates**: All 11 model configurations pass `HmmAuditCertificate` (`certified = true`, `forward_backward_logprob_error < 1e-12`, `max_posterior_sum_error < 1e-13`, `max_xi_marginal_error < 1e-12`, `covariance_spd_ok = true`, `em_monotone = true`).
+- **Live Upstream `hmmlearn 0.3.3` Head-to-Head CI Evidence (GitHub Actions Run [`52341761663`](https://github.com/leizhengyu2778/moonbit-hmm/actions/runs/52341761663))**:
+  - Verified directly against PyPI `hmmlearn 0.3.3` across all 11 configurations on `ubuntu-24.04` + `moonc v1.0.0-rc3`:
+    - `CategoricalHMM`: `dLL = 0.000e+00`, `dPost = 1.804e-16`, `dEM5_LL = 0.000e+00`, `dAIC = 0.000e+00`
+    - `GaussianHMM` (`Full` / `Diag` / `Spherical` / `Tied`): `dLL = 0.000e+00`, `dEM5_LL <= 5.329e-15`, `dAIC = 0.000e+00`
+    - `PoissonHMM`: `dLL = 6.395e-14`, `dPost = 2.449e-27`, `dEM5_LL = 2.132e-14`, `dAIC = 1.279e-13`
+    - `GMMHMM` (`Full` / `Diag` / `Spherical` / `Tied`): `dLL <= 7.105e-15`, `dPost <= 1.776e-15`, `dVitLL = 0.000e+00`
+    - `USGS Earthquakes` (1900–2006, 3-state `PoissonHMM`, 10-step EM): `dLL = 1.705e-13`, `dPost = 5.229e-14`, `dEM10_LL = 2.274e-13`, `dAIC = 3.411e-13`
+  - **Live Mooncakes Publication**: [`leizhengyu2778/hmm@0.1.0`](https://mooncakes.io/docs/leizhengyu2778/hmm) (`HTTP 200`, `build_status: success`).
 
 ---
 

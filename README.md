@@ -21,13 +21,27 @@
   - `GMMHMM`: $M$-component Gaussian Mixture emissions per state across `Spherical`, `Diag`, `Full`, and `Tied` covariances, 2-level K-means++ initialization, and log-space mixture responsibilities $\gamma_t(i, m)$.
 - **Independent Probability-Conservation Audit Certificate (`HmmAuditCertificate`)**: Independently verifies $\sum_i \pi_i = 1$, $\sum_j A_{ij} = 1$, emission/weight normalization, Cholesky SPD covariance positivity, $\sum_i \gamma_t(i) = 1$, pairwise-to-marginal conservation $\sum_j \xi_t(i, j) = \gamma_t(i)$, exact Forward vs Backward total log-likelihood agreement $|\log P_{\text{fwd}} - \log P_{\text{bwd}}|$, and fail-closed Baum-Welch EM monotonicity.
 - **Fail-Closed JSON Codec, Hardened Node CLI & Offline SVG Dashboard**: Strict duplicate-key- and unknown-key-rejecting JSON round-trip (validating declared dimensions & 64-bit `UInt64` seeds), zero-dependency `tools/hmm.cjs` CLI (8 subcommands incl. `filter`, `"schema": "moonbit.hmm.v1"`, `--stdin`, `--out`, `--exclusive` atomic publish, exit codes `0`/`2`/`3`), and self-contained 3-panel SVG visualizations (state transition graph + EM convergence curve + Viterbi decoded state ribbon).
-- **Machine-Precision Independent Verification**: Cross-verified across **all 11 model/covariance configurations** (including all 4 `GaussianHMM` & all 4 `GMMHMM` covariance types plus real-world USGS 1900–2006 Earthquakes) against an independent clean-room Python + NumPy + SciPy HMM oracle (max error **`6.395e-14`** across all 10 synthetic configs / **`1.535e-12`** across all 11 incl. 10-step USGS EM), with 3-backend drift **`<= 1.137e-12`** and automatic upstream `hmmlearn` CI differential validation.
+- **Machine-Precision Independent Verification**: Cross-verified across **all 11 model/covariance configurations** (including all 4 `GaussianHMM` & all 4 `GMMHMM` covariance types plus real-world USGS 1900–2006 Earthquakes) against both an independent clean-room Python + NumPy + SciPy HMM oracle (max error **`6.395e-14`** across all 10 synthetic configs / **`1.535e-12`** across all 11) and real upstream **`hmmlearn 0.3.3`** in GitHub Actions CI Run [`52341761663`](https://github.com/leizhengyu2778/moonbit-hmm/actions/runs/52341761663) (`max dLL = 1.705e-13`, `max dEM_LL = 2.274e-13`), with 3-backend drift **`<= 1.137e-12`**.
 
 ---
 
 ## Installation
 
-Requires `moonc >= 1.0.0-rc1` (verified on `moonc v1.0.0-rc3+59b6157b9`). Once published to `mooncakes.io` under `leizhengyu2778/hmm`, install with `moon add leizhengyu2778/hmm@0.1.0`; for local workspace development, see [`examples/public_consumer`](examples/public_consumer/main.mbt) (`moon work` integration) and [`README.mbt.md`](README.mbt.md) (5 executable `mbt check` API examples).
+Add [`leizhengyu2778/hmm`](https://mooncakes.io/docs/leizhengyu2778/hmm) to your MoonBit project (requires `moonc >= 1.0.0-rc1`, verified on `moonc v1.0.0-rc3+59b6157b9`):
+
+```bash
+moon add leizhengyu2778/hmm@0.1.0
+```
+
+In your `moon.pkg`:
+
+```moonbit
+import {
+  "leizhengyu2778/hmm",
+}
+```
+
+See [`README.mbt.md`](README.mbt.md) for 5 executable `mbt check` API examples and [`examples/public_consumer`](examples/public_consumer/main.mbt) for a standalone external consumer module.
 
 ---
 
