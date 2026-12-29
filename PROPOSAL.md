@@ -68,5 +68,5 @@ MoonBit HMM 是面向经典 Python 概率图模型库 **`hmmlearn/hmmlearn`**（
 ## 8. 仓库信息与验证状态
 
 - **仓库地址**：`https://github.com/leizhengyu2778/moonbit-hmm`
-- **Mooncakes 在线包**：`leizhengyu2778/hmm@0.2.0`（`https://mooncakes.io/docs/leizhengyu2778/hmm`，支持 `moon add leizhengyu2778/hmm@0.2.0`）。
-- **提交与 CI 门禁状态**：`main` 分支采用分阶段清晰提交记录（**16 个有效提交**，零大包 dump、零空提交），基于 `moonc v1.0.0-rc3+59b6157b9` 通过全量本地与 GitHub Actions CI 门禁（`check-moonc-version.py`、`moon fmt --check`、`moon info`、`moon check --target all --deny-warn`、52 项三后端测试含 6 项 `README.mbt.md` 文档测试、三后端 Release 构建、`moon package --list` + 9 项变异拒绝门禁、39 项 CLI 契约、独立外部包 `examples/public_consumer` 三后端实跑、全部 `cmd/*` 实跑及 12 组独立 NumPy/SciPy + 上游 `hmmlearn 0.3.3` 交叉验证）。
+- **Mooncakes 在线包**：`leizhengyu2778/hmm@0.2.0` 已正式上线 `mooncakes.io`（`https://mooncakes.io/docs/leizhengyu2778/hmm`，`HTTP 200`，`build_status: success`，支持 `moon add leizhengyu2778/hmm@0.2.0`）。
+- **提交与 CI 门禁状态**：`main` 分支采用分阶段清晰提交记录（**17 个有效提交**，零大包 dump、零空提交），已通过 GitHub Actions CI **Run `52561355998`**（`ubuntu-24.04` + `moonc v1.0.0-rc3+59b6157b9`，全 16 步绿灯：`check-moonc-version.py`、`moon fmt --check`、`moon info`、`moon check --target all --deny-warn`、52 项三后端测试含 6 项 `README.mbt.md` 文档测试、三后端 Release 构建、`moon package --list` + 9 项变异拒绝门禁、39 项 CLI 契约、独立外部包 `examples/public_consumer` 三后端实跑、全部 `cmd/*` 实跑及 12 组独立 NumPy/SciPy + 上游 `hmmlearn 0.3.3` 实时交叉验证：`max dLL = 1.705e-13`，`max dEM_LL = 2.274e-12`，Old Faithful `dLL = 0.000e+00`）。
