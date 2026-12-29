@@ -1290,3 +1290,37 @@ pub fn HmmWorkload::to_json_value(self : HmmWorkload) -> Json {
 pub fn HmmWorkload::to_json_string(self : HmmWorkload) -> String {
   self.to_json_value().stringify()
 }
+
+///|
+/// Strictly validate that a `HmmWorkload`'s model, observations, lengths, and fit options
+/// are mutually consistent and pass fail-closed domain checks.
+pub fn HmmWorkload::validate(self : HmmWorkload) -> Result[Unit, HmmError] {
+  match validate_fit_options(self.fit_options) {
+    Err(e) => return Err(e)
+    Ok(_) => ()
+  }
+  match (self.model, self.observations) {
+    (Categorical(m), CategoricalObs(obs)) =>
+      match m.score(obs, lengths?=self.lengths) {
+        Ok(_) => Ok(())
+        Err(e) => Err(e)
+      }
+    (Gaussian(m), ContinuousObs(obs)) =>
+      match m.score(obs, lengths?=self.lengths) {
+        Ok(_) => Ok(())
+        Err(e) => Err(e)
+      }
+    (Poisson(m), CountObs(obs)) =>
+      match m.score(obs, lengths?=self.lengths) {
+        Ok(_) => Ok(())
+        Err(e) => Err(e)
+      }
+    (Gmm(m), ContinuousObs(obs)) =>
+      match m.score(obs, lengths?=self.lengths) {
+        Ok(_) => Ok(())
+        Err(e) => Err(e)
+      }
+    _ =>
+      Err(JsonSchemaError("observations variant does not match model variant"))
+  }
+}

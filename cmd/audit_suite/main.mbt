@@ -335,6 +335,24 @@ fn main {
     .unwrap()
   let usgs_cert = usgs_em10.audit(usgs_obs, history=usgs_hist10).unwrap()
 
+  // 6. Real-world Yellowstone Old Faithful Geyser 1985 (GaussianHMM Full, T=272, D=2)
+  let (of_model, of_obs) = @hmm.benchmark_old_faithful()
+  let of_ss = of_model.score_samples(of_obs).unwrap()
+  let of_filt = of_model.filter_proba(of_obs).unwrap()
+  let of_vit = of_model.decode(of_obs).unwrap()
+  let (of_em10, of_hist10) = of_model
+    .fit(
+      of_obs,
+      options=@hmm.FitOptions::default(
+        n_iter=10,
+        tol=0.0,
+        params="stmc",
+        init_params="",
+      ),
+    )
+    .unwrap()
+  let of_cert = of_em10.audit(of_obs, history=of_hist10).unwrap()
+
   let all_certified = cat_cert.certified &&
     gf_cert.certified &&
     gd_cert.certified &&
@@ -345,7 +363,8 @@ fn main {
     gmmd_cert.certified &&
     gmms_cert.certified &&
     gmmt_cert.certified &&
-    usgs_cert.certified
+    usgs_cert.certified &&
+    of_cert.certified
 
   let out : Json = {
     "schema": ToJson::to_json("moonbit.hmm.audit_suite.v1"),
@@ -480,6 +499,18 @@ fn main {
       "em5_history": ToJson::to_json(usgs_hist10),
       "em5_model": usgs_em10.to_json_value(),
       "audit": ToJson::to_json(usgs_cert),
+    },
+    "old_faithful": {
+      "initial_log_prob": ToJson::to_json(of_ss.log_prob),
+      "posteriors": ToJson::to_json(of_ss.posteriors),
+      "filtered": ToJson::to_json(of_filt),
+      "viterbi_log_prob": ToJson::to_json(of_vit.log_prob),
+      "viterbi_states": ToJson::to_json(of_vit.states),
+      "aic": ToJson::to_json(of_model.aic(of_obs).unwrap()),
+      "bic": ToJson::to_json(of_model.bic(of_obs).unwrap()),
+      "em5_history": ToJson::to_json(of_hist10),
+      "em5_model": of_em10.to_json_value(),
+      "audit": ToJson::to_json(of_cert),
     },
   }
   println(out.stringify())

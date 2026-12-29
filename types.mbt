@@ -165,3 +165,37 @@ pub(all) struct HmmAuditCertificate {
   /// EM monotone, and finite log-likelihood.
   certified : Bool
 }
+
+///|
+/// Information criterion used to select optimal hidden state count `n_components`.
+#derive(Debug, Eq, ToJson)
+pub(all) enum ModelSelectionCriterion {
+  /// Akaike Information Criterion (`-2 * LL + 2 * k`).
+  Aic
+  /// Bayesian Information Criterion (`-2 * LL + k * ln(T)`).
+  Bic
+}
+
+///|
+/// Evaluation record for one candidate `n_components` during automated model selection.
+#derive(Debug, Eq, ToJson)
+pub(all) struct ModelSelectionCandidate {
+  n_components : Int32
+  n_free_params : Int32
+  log_likelihood : Double
+  aic : Double
+  bic : Double
+  iterations : Int32
+  converged : Bool
+  certified : Bool
+}
+
+///|
+/// Summary report returned by `select_best_*` comparing candidate state counts.
+#derive(Debug, Eq, ToJson)
+pub(all) struct ModelSelectionReport {
+  model_kind : String
+  criterion : ModelSelectionCriterion
+  best_n_components : Int32
+  candidates : Array[ModelSelectionCandidate]
+}

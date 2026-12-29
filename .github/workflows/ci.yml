@@ -45,7 +45,7 @@ jobs:
       - name: Typecheck all targets with --deny-warn
         run: moon check --target all --deny-warn
 
-      - name: Run 48 tests (incl. 5 README.mbt.md doc-tests) on JS, Wasm-GC, and Native
+      - name: Run 52 tests (incl. 6 README.mbt.md doc-tests) on JS, Wasm-GC, and Native
         run: |
           moon test --target js --deny-warn
           moon test --target wasm-gc --deny-warn
@@ -62,7 +62,7 @@ jobs:
           moon package --list
           python3 tools/ci-package.py
 
-      - name: Verify Node.js CLI consumer contracts (33 checks)
+      - name: Verify Node.js CLI consumer contracts (39 checks)
         run: python3 tools/ci-consumers.py
 
       - name: Verify standalone external public-package consumer on 3 backends

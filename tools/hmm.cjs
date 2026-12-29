@@ -15,6 +15,7 @@ Usage:
   node tools/hmm.cjs filter   [--stdin] [--out <file> [--exclusive]] <workload.json | ->
   node tools/hmm.cjs decode   [--stdin] [--algorithm viterbi|map] [--out <file> [--exclusive]] <workload.json | ->
   node tools/hmm.cjs fit      [--stdin] [--out <file> [--exclusive]] <workload.json | ->
+  node tools/hmm.cjs select   [--min-states <k>] [--max-states <k>] [--criterion aic|bic] [--restarts <r>] [--stdin] [--out <file> [--exclusive]] <workload.json | ->
   node tools/hmm.cjs sample   [--stdin] [--out <file> [--exclusive]] <workload.json | -> <n_samples> [seed]
   node tools/hmm.cjs audit    [--stdin] [--out <file> [--exclusive]] <workload.json | ->
   node tools/hmm.cjs svg      [--stdin] [--fit] [--out <file>] [--exclusive] <workload.json | -> [output.svg]
@@ -22,6 +23,10 @@ Usage:
 Options:
   --stdin                 Read HMM JSON workload from stdin (with '-' or omitted path)
   --algorithm <alg>       Override decoder algorithm for decode: viterbi | map
+  --min-states <k>        Minimum hidden state count for select (default: 1)
+  --max-states <k>        Maximum hidden state count for select (default: 4)
+  --criterion <aic|bic>   Model selection criterion for select (default: bic)
+  --restarts <r>          Deterministic EM restarts per candidate for select (default: 4)
   --fit                   Run Baum-Welch EM before rendering SVG (adds EM curve panel)
   --out <file>            Save JSON or SVG output to <file>
   --exclusive             Atomically publish output via temp file + hard link; fail if target exists
@@ -156,6 +161,10 @@ function parseFlags(args) {
   let runFit = false;
   let outPath = null;
   let algorithm = "";
+  let minStates = 1;
+  let maxStates = 4;
+  let criterion = "bic";
+  let restarts = 4;
   const positional = [];
   for (let i = 0; i < args.length; i++) {
     const tok = args[i];
@@ -177,6 +186,42 @@ function parseFlags(args) {
         process.exit(2);
       }
       algorithm = args[++i];
+    } else if (tok === "--min-states") {
+      if (i + 1 >= args.length) {
+        console.error("--min-states requires a positive integer");
+        process.exit(2);
+      }
+      minStates = Number(args[++i]);
+      if (!Number.isInteger(minStates) || minStates <= 0) {
+        console.error("--min-states must be a positive integer");
+        process.exit(2);
+      }
+    } else if (tok === "--max-states") {
+      if (i + 1 >= args.length) {
+        console.error("--max-states requires a positive integer");
+        process.exit(2);
+      }
+      maxStates = Number(args[++i]);
+      if (!Number.isInteger(maxStates) || maxStates <= 0) {
+        console.error("--max-states must be a positive integer");
+        process.exit(2);
+      }
+    } else if (tok === "--criterion") {
+      if (i + 1 >= args.length) {
+        console.error("--criterion requires 'aic' or 'bic'");
+        process.exit(2);
+      }
+      criterion = args[++i];
+    } else if (tok === "--restarts") {
+      if (i + 1 >= args.length) {
+        console.error("--restarts requires a positive integer");
+        process.exit(2);
+      }
+      restarts = Number(args[++i]);
+      if (!Number.isInteger(restarts) || restarts <= 0) {
+        console.error("--restarts must be a positive integer");
+        process.exit(2);
+      }
     } else if (tok.startsWith("--")) {
       console.error(`Unknown option '${tok}'. Use --help.`);
       process.exit(2);
@@ -184,7 +229,18 @@ function parseFlags(args) {
       positional.push(tok);
     }
   }
-  return { allowStdin, exclusive, runFit, outPath, algorithm, positional };
+  return {
+    allowStdin,
+    exclusive,
+    runFit,
+    outPath,
+    algorithm,
+    minStates,
+    maxStates,
+    criterion,
+    restarts,
+    positional,
+  };
 }
 
 function main() {
@@ -198,8 +254,18 @@ function main() {
   }
 
   const cmd = argv[0];
-  const { allowStdin, exclusive, runFit, outPath, algorithm, positional } =
-    parseFlags(argv.slice(1));
+  const {
+    allowStdin,
+    exclusive,
+    runFit,
+    outPath,
+    algorithm,
+    minStates,
+    maxStates,
+    criterion,
+    restarts,
+    positional,
+  } = parseFlags(argv.slice(1));
 
   if (allowStdin) {
     if (positional.length === 0) {
@@ -255,6 +321,20 @@ function main() {
     writeStdoutAndExit(resStr + "\n", code);
   } else if (cmd === "fit") {
     const resStr = core.fit_workload_json(workloadText);
+    const parsed = JSON.parse(resStr);
+    const code = !parsed.ok ? 2 : parsed.audit.certified ? 0 : 3;
+    if (outPath && parsed.ok) {
+      writeFileOutput(outPath, resStr + "\n", exclusive);
+    }
+    writeStdoutAndExit(resStr + "\n", code);
+  } else if (cmd === "select") {
+    const resStr = core.select_workload_json(
+      workloadText,
+      minStates,
+      maxStates,
+      criterion,
+      restarts
+    );
     const parsed = JSON.parse(resStr);
     const code = !parsed.ok ? 2 : parsed.audit.certified ? 0 : 3;
     if (outPath && parsed.ok) {

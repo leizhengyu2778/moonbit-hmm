@@ -171,3 +171,25 @@ test "readme usgs earthquakes model selection and causal online filtering" {
   )
 }
 ```
+
+## 6. Real-World Yellowstone Old Faithful Geyser (1985): Automated BIC Model Selection (`select_best_gaussian`)
+
+```mbt check
+///|
+test "readme old faithful automated bic selection and workload validation" {
+  let wl = @hmm.load_benchmark("old_faithful").unwrap()
+  assert_true(wl.validate() is Ok(_))
+  let (_, obs) = @hmm.benchmark_old_faithful()
+  let (best, hist, report) = @hmm.select_best_gaussian(
+    obs,
+    covariance_type=@hmm.Full,
+    min_components=1,
+    max_components=3,
+    criterion=@hmm.Bic,
+    n_restarts=3,
+  ).unwrap()
+  assert_true(report.best_n_components >= 2)
+  assert_true(report.candidates[1].bic < report.candidates[0].bic - 340.0)
+  assert_true(best.audit(obs, history=hist).unwrap().certified)
+}
+```

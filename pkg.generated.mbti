@@ -17,6 +17,8 @@ pub fn benchmark_casino(n_samples? : Int32, seed? : UInt64) -> (CategoricalHMM, 
 
 pub fn benchmark_market_regimes(n_samples? : Int32, seed? : UInt64) -> (GaussianHMM, Array[Array[Double]], Array[Int32])
 
+pub fn benchmark_old_faithful() -> (GaussianHMM, Array[Array[Double]])
+
 pub fn benchmark_sensor_counts(n_samples? : Int32, seed? : UInt64) -> (PoissonHMM, Array[Array[Int32]], Array[Int32])
 
 pub fn benchmark_usgs_earthquakes() -> (PoissonHMM, Array[Array[Int32]])
@@ -88,6 +90,14 @@ pub fn render_hmm_svg(String, Array[Double], Array[Array[Double]], Array[Double]
 pub fn render_workload_svg(HmmWorkload, Array[Int32], fit_history? : FitHistory, audit? : HmmAuditCertificate) -> String
 
 pub fn safe_log(Double) -> Double
+
+pub fn select_best_categorical(Array[Int32], Int32, min_components? : Int32, max_components? : Int32, criterion? : ModelSelectionCriterion, lengths? : Array[Int32], n_restarts? : Int32, emissionprob_prior? : Double, min_prob? : Double, options? : FitOptions) -> Result[(CategoricalHMM, FitHistory, ModelSelectionReport), HmmError]
+
+pub fn select_best_gaussian(Array[Array[Double]], covariance_type? : CovarianceType, min_components? : Int32, max_components? : Int32, criterion? : ModelSelectionCriterion, lengths? : Array[Int32], n_restarts? : Int32, min_covar? : Double, options? : FitOptions) -> Result[(GaussianHMM, FitHistory, ModelSelectionReport), HmmError]
+
+pub fn select_best_gmm(Array[Array[Double]], n_mix? : Int32, covariance_type? : CovarianceType, min_components? : Int32, max_components? : Int32, criterion? : ModelSelectionCriterion, lengths? : Array[Int32], n_restarts? : Int32, min_covar? : Double, weights_prior? : Double, options? : FitOptions) -> Result[(GMMHMM, FitHistory, ModelSelectionReport), HmmError]
+
+pub fn select_best_poisson(Array[Array[Int32]], min_components? : Int32, max_components? : Int32, criterion? : ModelSelectionCriterion, lengths? : Array[Int32], n_restarts? : Int32, lambdas_prior? : Double, lambdas_weight? : Double, min_lambda? : Double, options? : FitOptions) -> Result[(PoissonHMM, FitHistory, ModelSelectionReport), HmmError]
 
 pub fn solve_lower_triangular(Array[Array[Double]], Array[Double]) -> Array[Double]
 
@@ -349,6 +359,33 @@ pub(all) struct HmmWorkload {
 pub fn HmmWorkload::from_json_string(String) -> Result[Self, HmmError]
 pub fn HmmWorkload::to_json_string(Self) -> String
 pub fn HmmWorkload::to_json_value(Self) -> @json.Json
+pub fn HmmWorkload::validate(Self) -> Result[Unit, HmmError]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ModelSelectionCandidate {
+  n_components : Int32
+  n_free_params : Int32
+  log_likelihood : Double
+  aic : Double
+  bic : Double
+  iterations : Int32
+  converged : Bool
+  certified : Bool
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ModelSelectionCriterion {
+  Aic
+  Bic
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ModelSelectionReport {
+  model_kind : String
+  criterion : ModelSelectionCriterion
+  best_n_components : Int32
+  candidates : Array[ModelSelectionCandidate]
+}
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct PoissonHMM {

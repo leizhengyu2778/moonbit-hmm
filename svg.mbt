@@ -116,22 +116,28 @@ pub fn render_hmm_svg(
     Some(cert) => {
       let badge_bg = if cert.certified { "#15803d" } else { "#b91c1c" }
       let badge_txt = if cert.certified {
-        "AUDIT CERTIFIED | LL=" + fmt2(cert.log_likelihood)
+        "AUDIT CERTIFIED | LL=" +
+        fmt1(cert.log_likelihood) +
+        " | BIC=" +
+        fmt1(cert.bic)
       } else {
         "AUDIT UNCERTIFIED"
       }
-      let bx = w - 260.0
+      let badge_w = 310.0
+      let bx = w - badge_w - 20.0
       sb.write_string(
         "<rect x=\"" +
         fmt1(bx) +
-        "\" y=\"12\" width=\"236\" height=\"28\" rx=\"14\" fill=\"" +
+        "\" y=\"12\" width=\"" +
+        fmt1(badge_w) +
+        "\" height=\"28\" rx=\"14\" fill=\"" +
         badge_bg +
         "\"/>\n",
       )
       sb.write_string(
         "<text x=\"" +
-        fmt1(bx + 118.0) +
-        "\" y=\"30\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\" font-size=\"12\" font-weight=\"600\" fill=\"#ffffff\">" +
+        fmt1(bx + badge_w * 0.5) +
+        "\" y=\"30\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\" font-size=\"11.5\" font-weight=\"600\" fill=\"#ffffff\">" +
         xml_escape(badge_txt) +
         "</text>\n",
       )
@@ -171,13 +177,13 @@ pub fn render_hmm_svg(
   )
 
   let cx = pad + left_w * 0.5
-  let cy = top_y + 24.0 + (top_h - 24.0) * 0.52
+  let cy = top_y + 40.0 + (top_h - 48.0) * 0.55
   let orbit_r = if nc == 1 {
     0.0
   } else {
-    (left_w.min(top_h - 40.0) * 0.30).max(52.0)
+    (left_w.min(top_h - 90.0) * 0.27).max(46.0)
   }
-  let node_r = 28.0
+  let node_r = 26.0
   let nx = Array::make(nc, cx)
   let ny = Array::make(nc, cy)
   for i in 0..<nc {
@@ -213,10 +219,10 @@ pub fn render_hmm_svg(
         let sy = ny[i] + node_r * (0.85 * uy + 0.5 * py)
         let ex = nx[i] + node_r * (0.85 * ux - 0.5 * px)
         let ey = ny[i] + node_r * (0.85 * uy - 0.5 * py)
-        let c1x = nx[i] + (node_r + 36.0) * (ux + 0.55 * px)
-        let c1y = ny[i] + (node_r + 36.0) * (uy + 0.55 * py)
-        let c2x = nx[i] + (node_r + 36.0) * (ux - 0.55 * px)
-        let c2y = ny[i] + (node_r + 36.0) * (uy - 0.55 * py)
+        let c1x = nx[i] + (node_r + 28.0) * (ux + 0.55 * px)
+        let c1y = ny[i] + (node_r + 28.0) * (uy + 0.55 * py)
+        let c2x = nx[i] + (node_r + 28.0) * (ux - 0.55 * px)
+        let c2y = ny[i] + (node_r + 28.0) * (uy - 0.55 * py)
         sb.write_string(
           "<path d=\"M " +
           fmt1(sx) +
@@ -238,8 +244,8 @@ pub fn render_hmm_svg(
           fmt2(sw) +
           "\" marker-end=\"url(#arrow)\"/>\n",
         )
-        let lx = nx[i] + (node_r + 34.0) * ux
-        let ly = ny[i] + (node_r + 34.0) * uy
+        let lx = nx[i] + (node_r + 28.0) * ux
+        let ly = ny[i] + (node_r + 28.0) * uy
         sb.write_string(
           "<text x=\"" +
           fmt1(lx) +

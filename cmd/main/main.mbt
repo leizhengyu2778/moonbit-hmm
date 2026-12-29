@@ -177,4 +177,44 @@ fn main {
     ", certified=" +
     usgs_cert.certified.to_string(),
   )
+
+  // 6. Real-World Public-Domain Yellowstone Old Faithful Geyser 1985 (GaussianHMM Full, T=272)
+  let (of_init, of_obs) = @hmm.benchmark_old_faithful()
+  let (_, _, of_sel) = @hmm.select_best_gaussian(
+    of_obs,
+    covariance_type=@hmm.Full,
+    min_components=1,
+    max_components=3,
+    criterion=@hmm.Bic,
+    n_restarts=3,
+    options=@hmm.FitOptions::default(
+      n_iter=60,
+      tol=1.0e-6,
+      params="stmc",
+      init_params="stmc",
+      seed=42UL,
+    ),
+  ).unwrap()
+  let (of_fit2, of_hist2) = of_init
+    .fit(
+      of_obs,
+      options=@hmm.FitOptions::default(n_iter=80, tol=1.0e-6, params="stmc"),
+    )
+    .unwrap()
+  let of_cert = of_fit2.audit(of_obs, history=of_hist2).unwrap()
+  let short_idx = if of_fit2.means[0][0] < of_fit2.means[1][0] { 0 } else { 1 }
+  let long_idx = 1 - short_idx
+  let p_short_to_long = of_fit2.transmat[short_idx][long_idx]
+  println(
+    "[6] Old Faithful Geyser 1985 (GaussianHMM Full, T=272): BIC(N=1)=" +
+    of_sel.candidates[0].bic.to_string() +
+    " -> BIC(N=2)=" +
+    of_cert.bic.to_string() +
+    " (best_N=" +
+    of_sel.best_n_components.to_string() +
+    "), P(Long|Short)=" +
+    p_short_to_long.to_string() +
+    ", certified=" +
+    of_cert.certified.to_string(),
+  )
 }

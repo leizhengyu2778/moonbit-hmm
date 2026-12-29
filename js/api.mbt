@@ -503,6 +503,193 @@ pub fn audit_workload_json(workload_text : String) -> String {
 }
 
 ///|
+fn parse_criterion(
+  s : String,
+) -> Result[@hmm.ModelSelectionCriterion, @hmm.HmmError] {
+  match s {
+    "" | "bic" | "Bic" | "BIC" => Ok(@hmm.Bic)
+    "aic" | "Aic" | "AIC" => Ok(@hmm.Aic)
+    _ =>
+      Err(
+        @hmm.InvalidParameter(
+          "unknown criterion '" + s + "' (expected aic|bic)",
+        ),
+      )
+  }
+}
+
+///|
+/// Sweep hidden state counts [min_states, max_states] via deterministic multi-restart EM
+/// and select the audit-certified model minimizing AIC or BIC.
+#export_name("select_workload_json")
+pub fn select_workload_json(
+  workload_text : String,
+  min_states : Int32,
+  max_states : Int32,
+  criterion_str : String,
+  n_restarts : Int32,
+) -> String {
+  let clean = strip_bom(workload_text)
+  let out : Json = match @hmm.HmmWorkload::from_json_string(clean) {
+    Err(e) => error_envelope(e)
+    Ok(wl) =>
+      match parse_criterion(criterion_str) {
+        Err(e) => error_envelope(e)
+        Ok(criterion) =>
+          match (wl.model, wl.observations) {
+            (@hmm.Categorical(m), @hmm.CategoricalObs(obs)) => {
+              let opts : @hmm.FitOptions = {
+                ..wl.fit_options,
+                params: "ste",
+                init_params: "ste",
+              }
+              match
+                @hmm.select_best_categorical(
+                  obs,
+                  m.n_features,
+                  min_components=min_states,
+                  max_components=max_states,
+                  criterion~,
+                  lengths?=wl.lengths,
+                  n_restarts~,
+                  emissionprob_prior=m.emissionprob_prior,
+                  min_prob=m.min_prob.max(1.0e-6),
+                  options=opts,
+                ) {
+                Err(e) => error_envelope(e)
+                Ok((best, hist, report)) =>
+                  match best.audit(obs, lengths?=wl.lengths, history=hist) {
+                    Err(e) => error_envelope(e)
+                    Ok(cert) =>
+                      {
+                        "ok": ToJson::to_json(true),
+                        "schema": ToJson::to_json(SCHEMA_V1),
+                        "report": ToJson::to_json(report),
+                        "best_model": best.to_json_value(),
+                        "history": ToJson::to_json(hist),
+                        "audit": ToJson::to_json(cert),
+                      }
+                  }
+              }
+            }
+            (@hmm.Gaussian(m), @hmm.ContinuousObs(obs)) => {
+              let opts : @hmm.FitOptions = {
+                ..wl.fit_options,
+                params: "stmc",
+                init_params: "stmc",
+              }
+              match
+                @hmm.select_best_gaussian(
+                  obs,
+                  covariance_type=m.covariance_type,
+                  min_components=min_states,
+                  max_components=max_states,
+                  criterion~,
+                  lengths?=wl.lengths,
+                  n_restarts~,
+                  min_covar=m.min_covar,
+                  options=opts,
+                ) {
+                Err(e) => error_envelope(e)
+                Ok((best, hist, report)) =>
+                  match best.audit(obs, lengths?=wl.lengths, history=hist) {
+                    Err(e) => error_envelope(e)
+                    Ok(cert) =>
+                      {
+                        "ok": ToJson::to_json(true),
+                        "schema": ToJson::to_json(SCHEMA_V1),
+                        "report": ToJson::to_json(report),
+                        "best_model": best.to_json_value(),
+                        "history": ToJson::to_json(hist),
+                        "audit": ToJson::to_json(cert),
+                      }
+                  }
+              }
+            }
+            (@hmm.Poisson(m), @hmm.CountObs(obs)) => {
+              let opts : @hmm.FitOptions = {
+                ..wl.fit_options,
+                params: "stl",
+                init_params: "stl",
+              }
+              match
+                @hmm.select_best_poisson(
+                  obs,
+                  min_components=min_states,
+                  max_components=max_states,
+                  criterion~,
+                  lengths?=wl.lengths,
+                  n_restarts~,
+                  lambdas_prior=m.lambdas_prior,
+                  lambdas_weight=m.lambdas_weight,
+                  min_lambda=m.min_lambda,
+                  options=opts,
+                ) {
+                Err(e) => error_envelope(e)
+                Ok((best, hist, report)) =>
+                  match best.audit(obs, lengths?=wl.lengths, history=hist) {
+                    Err(e) => error_envelope(e)
+                    Ok(cert) =>
+                      {
+                        "ok": ToJson::to_json(true),
+                        "schema": ToJson::to_json(SCHEMA_V1),
+                        "report": ToJson::to_json(report),
+                        "best_model": best.to_json_value(),
+                        "history": ToJson::to_json(hist),
+                        "audit": ToJson::to_json(cert),
+                      }
+                  }
+              }
+            }
+            (@hmm.Gmm(m), @hmm.ContinuousObs(obs)) => {
+              let opts : @hmm.FitOptions = {
+                ..wl.fit_options,
+                params: "stmcw",
+                init_params: "stmcw",
+              }
+              match
+                @hmm.select_best_gmm(
+                  obs,
+                  n_mix=m.n_mix,
+                  covariance_type=m.covariance_type,
+                  min_components=min_states,
+                  max_components=max_states,
+                  criterion~,
+                  lengths?=wl.lengths,
+                  n_restarts~,
+                  min_covar=m.min_covar,
+                  weights_prior=m.weights_prior,
+                  options=opts,
+                ) {
+                Err(e) => error_envelope(e)
+                Ok((best, hist, report)) =>
+                  match best.audit(obs, lengths?=wl.lengths, history=hist) {
+                    Err(e) => error_envelope(e)
+                    Ok(cert) =>
+                      {
+                        "ok": ToJson::to_json(true),
+                        "schema": ToJson::to_json(SCHEMA_V1),
+                        "report": ToJson::to_json(report),
+                        "best_model": best.to_json_value(),
+                        "history": ToJson::to_json(hist),
+                        "audit": ToJson::to_json(cert),
+                      }
+                  }
+              }
+            }
+            _ =>
+              error_envelope(
+                @hmm.JsonSchemaError(
+                  "observations type does not match model_type",
+                ),
+              )
+          }
+      }
+  }
+  out.stringify()
+}
+
+///|
 fn render_svg_checked(
   wl : @hmm.HmmWorkload,
   dec_res : Result[@hmm.DecodeResult, @hmm.HmmError],

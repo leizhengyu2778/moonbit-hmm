@@ -18,7 +18,7 @@ All source code, CLI tooling, test suites, SVG renderers, and verification scrip
     - `GMMHMM`: Gaussian Mixture emissions with $M$ mixture components per hidden state, all 4 covariance types (`Spherical`, `Diag`, `Full`, `Tied`), log-space mixture responsibilities $\gamma_t(i, m)$, 2-level K-means++ initialization, and full EM updates.
   - **Intentional Mathematical Clarifications**:
     - `GMMHMM::n_free_params()` counts `n_components * (n_mix - 1)` free mixture-weight degrees of freedom (since each of the `n_components` hidden states has its own normalized mixture-weight simplex of size `n_mix`), whereas upstream `hmmlearn 0.3.3` `_emissions.py` line 183 computes `n_mix - 1`. `CategoricalHMM`, `GaussianHMM`, and `PoissonHMM` free-parameter counts match `hmmlearn 0.3.3` identically.
-    - `moonbit-hmm` adds causal online forward filtering (`filter_proba`, `predict_next_state_proba`), deterministic multi-restart `fit_best`, an independent probability-conservation and EM-monotonicity audit certificate (`HmmAuditCertificate`), fail-closed unknown-key/dimension JSON round-trip validation, and zero-dependency offline SVG rendering.
+    - `moonbit-hmm` adds causal online forward filtering (`filter_proba`, `predict_next_state_proba`), deterministic multi-restart `fit_best`, automated AIC/BIC hidden-state model selection (`select_best_categorical`/`select_best_gaussian`/`select_best_poisson`/`select_best_gmm`), an independent probability-conservation and EM-monotonicity audit certificate (`HmmAuditCertificate`), fail-closed unknown-key/dimension JSON round-trip validation (`HmmWorkload::validate`), and zero-dependency offline SVG rendering.
 
 ## Classical Algorithmic & Mathematical Literature
 
@@ -28,6 +28,7 @@ All source code, CLI tooling, test suites, SVG renderers, and verification scrip
    - A. J. Viterbi (1967), *"Error Bounds for Convolutional Codes and an Asymptotically Optimum Decoding Algorithm"*, *IEEE Transactions on Information Theory*, 13(2), 260–269.
    - X. Huang, A. Acero, & H.-W. Hon (2001), *Spoken Language Processing*, Prentice Hall, pp. 443–445 (Gaussian & GMM HMM MAP/EM covariance updates referenced by `hmmlearn`).
    - W. Zucchini, I. L. MacDonald, & R. Langrock (2016), *Hidden Markov Models for Time Series: An Introduction Using R* (2nd ed.), CRC Press, Chapter 1 (USGS 1900–2006 major earthquake count Poisson-HMM model selection benchmark).
+   - A. Azzalini & A. W. Bowman (1990), *"A Look at Some Data on the Old Faithful Geyser"*, *Journal of the Royal Statistical Society: Series C (Applied Statistics)*, 39(3), 357–365 (Yellowstone National Park 1985 bivariate geyser eruption/waiting record).
 
 2. **Numerical Linear Algebra, Special Functions & Deterministic Sampling**
    - C. Lanczos (1964), *"A Precision Approximation of the Gamma Function"*, *SIAM Journal on Numerical Analysis*, Series B, 1(1), 86–96 (Godfrey $g=7$, 9-term coefficients for $\ln\Gamma(z)$).
@@ -49,7 +50,8 @@ Every built-in benchmark (`benchmarks.mbt`) and JSON example workload (`examples
 | **Category A: Original Synthetic** | `server_counts` | `examples/counts_poisson.json` / `benchmark_sensor_counts` | `PoissonHMM` | **Apache-2.0 (Original)**. 3-state 2D request/error Poisson count burst sequence |
 | **Category A: Original Synthetic** | `bimodal_gmm` | `examples/bimodal_gmm.json` / `benchmark_bimodal_gmm` | `GMMHMM` (`Full`) | **Apache-2.0 (Original)**. 2-state, 2-mixture 2D bimodal telemetry switching model |
 | **Category B: Public Domain** | `usgs_earthquakes` | `examples/usgs_earthquakes_poisson.json` / `benchmark_usgs_earthquakes` | `PoissonHMM` | **Public Domain (17 U.S.C. § 105 — U.S. Federal Government Work)**. U.S. Geological Survey (`earthquake.usgs.gov`) annual worldwide magnitude $\ge 7.0$ earthquake counts (1900–2006, $T = 107$ years); uncopyrightable historical geophysical measurements & canonical benchmark in Zucchini/MacDonald/Langrock Ch. 1 and `hmmlearn`'s `PoissonHMM` tutorial |
-| **Category C: Offline Reference** | `verify_oracle.py` | `verification/verify_oracle.py` | All 4 models (11 configs) | **Offline Dev/CI Only (Not Bundled/Linked)**. Clean-room Python+NumPy+SciPy reference kernel & optional CI upstream `hmmlearn` differential check |
+| **Category B: Public Domain** | `old_faithful` | `examples/old_faithful_gaussian_full.json` / `benchmark_old_faithful` | `GaussianHMM` (`Full`) | **Public Domain (17 U.S.C. § 105 — U.S. Federal Government Work)**. Yellowstone National Park (U.S. National Park Service, R. Hutchinson, Aug 1–15, 1985) 272 consecutive bivariate `(eruption_duration, waiting_time)` geyser measurements; published in Azzalini & Bowman (1990) |
+| **Category C: Offline Reference** | `verify_oracle.py` | `verification/verify_oracle.py` | All 4 models (12 configs) | **Offline Dev/CI Only (Not Bundled/Linked)**. Clean-room Python+NumPy+SciPy reference kernel & automatic CI upstream `hmmlearn 0.3.3` differential check across all 12 configurations |
 
 ## Offline Independent Verification Tools (Not Bundled or Linked)
 

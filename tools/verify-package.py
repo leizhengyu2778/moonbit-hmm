@@ -24,6 +24,7 @@ REQUIRED = (
     "gaussian.mbt",
     "poisson.mbt",
     "gmm.mbt",
+    "selection.mbt",
     "json_codec.mbt",
     "svg.mbt",
     "README.md",
@@ -38,6 +39,7 @@ REQUIRED = (
     "examples/counts_poisson.json",
     "examples/bimodal_gmm.json",
     "examples/usgs_earthquakes_poisson.json",
+    "examples/old_faithful_gaussian_full.json",
 )
 
 FORBIDDEN_DIRECTORIES = {

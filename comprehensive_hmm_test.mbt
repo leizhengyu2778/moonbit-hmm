@@ -414,3 +414,101 @@ test "comprehensive: fit_best multi-restart determinism across Categorical, Gaus
     .unwrap()
   assert_true(m_best.audit(m_obs, history=mh).unwrap().certified)
 }
+
+///|
+test "comprehensive: real-world Yellowstone Old Faithful Geyser 1985 BIC selection & Markov asymmetry" {
+  let (of_init, obs) = @hmm.benchmark_old_faithful()
+  assert_eq(obs.length(), 272)
+  // 1. Automated BIC selection over N=1..3 decisively beats 1-state Gaussian (> 340 BIC gain)
+  let (best, hist, report) = @hmm.select_best_gaussian(
+    obs,
+    covariance_type=@hmm.Full,
+    min_components=1,
+    max_components=3,
+    criterion=@hmm.Bic,
+    n_restarts=3,
+    options=@hmm.FitOptions::default(
+      n_iter=60,
+      tol=1.0e-6,
+      params="stmc",
+      init_params="stmc",
+      seed=42UL,
+    ),
+  ).unwrap()
+  assert_eq(report.candidates.length(), 3)
+  assert_true(report.best_n_components >= 2)
+  assert_true(report.candidates[1].bic < report.candidates[0].bic - 340.0)
+  assert_true(hist.monotone)
+  let cert = best.audit(obs, history=hist).unwrap()
+  assert_true(cert.certified && cert.covariance_spd_ok)
+
+  // 2. Canonical 2-state Short/Long Full GaussianHMM recovers asymmetric Markov transition P(Long|Short) > 0.90
+  let (fit2, hist2) = of_init
+    .fit(
+      obs,
+      options=@hmm.FitOptions::default(n_iter=80, tol=1.0e-6, params="stmc"),
+    )
+    .unwrap()
+  assert_true(
+    hist2.monotone && fit2.audit(obs, history=hist2).unwrap().certified,
+  )
+  let short_idx = if fit2.means[0][0] < fit2.means[1][0] { 0 } else { 1 }
+  let long_idx = 1 - short_idx
+  assert_true(fit2.means[short_idx][0] > 1.8 && fit2.means[short_idx][0] < 2.3)
+  assert_true(fit2.means[long_idx][0] > 4.0 && fit2.means[long_idx][0] < 4.6)
+  assert_true(fit2.transmat[short_idx][long_idx] > 0.90)
+}
+
+///|
+test "comprehensive: automated select_best_* API across all 4 models and HmmWorkload::validate" {
+  // 1. CategoricalHMM AIC/BIC selection
+  let (_, c_obs, _) = @hmm.benchmark_casino(n_samples=120, seed=42UL)
+  let (c_best, c_hist, c_rep) = @hmm.select_best_categorical(
+    c_obs,
+    6,
+    min_components=1,
+    max_components=3,
+    criterion=@hmm.Bic,
+    n_restarts=2,
+  ).unwrap()
+  assert_eq(c_rep.candidates.length(), 3)
+  assert_true(c_best.audit(c_obs, history=c_hist).unwrap().certified)
+
+  // 2. PoissonHMM BIC selection on real-world USGS Earthquakes (prefers multi-state over N=1)
+  let (_, u_obs) = @hmm.benchmark_usgs_earthquakes()
+  let (u_best, u_hist, u_rep) = @hmm.select_best_poisson(
+    u_obs,
+    min_components=1,
+    max_components=3,
+    criterion=@hmm.Bic,
+    n_restarts=3,
+  ).unwrap()
+  assert_true(u_rep.best_n_components >= 2)
+  assert_true(u_best.audit(u_obs, history=u_hist).unwrap().certified)
+
+  // 3. GMMHMM AIC selection
+  let (_, gmm_obs, _) = @hmm.benchmark_bimodal_gmm(n_samples=100, seed=314UL)
+  let (m_best, m_hist, m_rep) = @hmm.select_best_gmm(
+    gmm_obs,
+    n_mix=2,
+    covariance_type=@hmm.Diag,
+    min_components=1,
+    max_components=2,
+    criterion=@hmm.Aic,
+    n_restarts=2,
+  ).unwrap()
+  assert_eq(m_rep.candidates.length(), 2)
+  assert_true(m_best.audit(gmm_obs, history=m_hist).unwrap().certified)
+
+  // 4. All 7 built-in benchmarks pass HmmWorkload::validate() and lossless JSON round-trip
+  for
+    name in [
+      "casino", "weather", "market_regimes", "sensor_counts", "bimodal_gmm", "usgs_earthquakes",
+      "old_faithful",
+    ] {
+    let wl = @hmm.load_benchmark(name).unwrap()
+    assert_true(wl.validate() is Ok(_))
+    let rt = @hmm.HmmWorkload::from_json_string(wl.to_json_string()).unwrap()
+    assert_true(rt.validate() is Ok(_))
+  }
+}

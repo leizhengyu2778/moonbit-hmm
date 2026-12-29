@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Production CLI contract & boundary test suite for tools/hmm.cjs (33 real subprocess checks)."""
+"""Production CLI contract & boundary test suite for tools/hmm.cjs (39 real subprocess checks)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def main() -> int:
     assert rc == 0 and "moonbit.hmm.v1" in out and "--stdin" in out and "--exclusive" in out
     checks += 1
 
-    # 2-8. validate all 7 example workloads (incl. real-world USGS earthquakes) -> exit 0 + schema
+    # 2-9. validate all 8 example workloads (incl. real-world USGS & Old Faithful) -> exit 0 + schema
     for fname in (
         "casino_categorical.json",
         "weather_categorical.json",
@@ -44,6 +44,7 @@ def main() -> int:
         "counts_poisson.json",
         "bimodal_gmm.json",
         "usgs_earthquakes_poisson.json",
+        "old_faithful_gaussian_full.json",
     ):
         rc, out, _ = run_cli(["validate", str(EX / fname)])
         assert rc == 0, f"validate failed on {fname}: {out}"
@@ -95,13 +96,14 @@ def main() -> int:
         assert rc == 0 and json.loads(out_m)["decode"]["algorithm"] == "Map"
         checks += 1
 
-        # 14-18. fit across all 4 model families + real-world USGS earthquakes -> exit 0 + audit.certified == True
+        # 15-20. fit across all 4 model families + USGS + Old Faithful -> exit 0 + audit.certified == True
         for fname in (
             "casino_categorical.json",
             "regime_gaussian_full.json",
             "counts_poisson.json",
             "bimodal_gmm.json",
             "usgs_earthquakes_poisson.json",
+            "old_faithful_gaussian_full.json",
         ):
             rc, out, _ = run_cli(["fit", str(EX / fname)])
             assert rc == 0, f"fit failed on {fname}: {out}"
@@ -234,7 +236,39 @@ def main() -> int:
         assert rc == 2 and json.loads(out_fl)["ok"] is False
         checks += 1
 
-        # 30-32. Unknown command, missing file, bad sample count -> exit 2
+        # 31. automated BIC model selection CLI subcommand on real-world USGS Earthquakes
+        rc_sel_u, out_sel_u, _ = run_cli(
+            ["select", "--min-states", "1", "--max-states", "3", "--criterion", "bic", "--restarts", "3", str(EX / "usgs_earthquakes_poisson.json")]
+        )
+        assert rc_sel_u == 0
+        sel_u = json.loads(out_sel_u)
+        assert sel_u["ok"] is True and sel_u["schema"] == "moonbit.hmm.v1"
+        assert sel_u["audit"]["certified"] is True
+        assert sel_u["report"]["best_n_components"] >= 2
+        assert len(sel_u["report"]["candidates"]) == 3
+        checks += 1
+
+        # 32. automated BIC model selection CLI subcommand on real-world Old Faithful Geyser (beats N=1 by > 340 BIC)
+        rc_sel_of, out_sel_of, _ = run_cli(
+            ["select", "--min-states", "1", "--max-states", "3", "--criterion", "bic", "--restarts", "3", str(EX / "old_faithful_gaussian_full.json")]
+        )
+        assert rc_sel_of == 0
+        sel_of = json.loads(out_sel_of)
+        assert sel_of["ok"] is True and sel_of["schema"] == "moonbit.hmm.v1"
+        assert sel_of["audit"]["certified"] is True
+        assert sel_of["report"]["best_n_components"] >= 2
+        assert sel_of["report"]["candidates"][1]["bic"] < sel_of["report"]["candidates"][0]["bic"] - 340.0
+        checks += 1
+
+        # 33-34. fail-closed rejection of invalid select flags (--criterion, --min-states > --max-states) -> exit 2
+        rc, _, _ = run_cli(["select", "--criterion", "rmse", str(EX / "usgs_earthquakes_poisson.json")])
+        assert rc == 2
+        checks += 1
+        rc, _, _ = run_cli(["select", "--min-states", "4", "--max-states", "2", str(EX / "usgs_earthquakes_poisson.json")])
+        assert rc == 2
+        checks += 1
+
+        # 35-37. Unknown command, missing file, bad sample count -> exit 2
         rc, _, _ = run_cli(["unknown_cmd", str(EX / "casino_categorical.json")])
         assert rc == 2
         checks += 1

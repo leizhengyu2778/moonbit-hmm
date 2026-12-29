@@ -6,13 +6,14 @@ for `leizhengyu2778/hmm` (`moonbit-hmm`).
 
 Verifies:
 1. Byte-for-byte OSI Apache-2.0 LICENSE integrity (SHA-256) and upstream hmmlearn NOTICE.
-2. Exact 3-backend parity (JS, Wasm-GC, Native release binaries) across all 11 model
+2. Exact 3-backend parity (JS, Wasm-GC, Native release binaries) across all 12 model
    configurations in `cmd/audit_suite`:
      - CategoricalHMM (multi-sequence lengths, Viterbi, MAP, causal filter, stationary, AIC/BIC, 5-step EM)
      - GaussianHMM (Full, Diag, Spherical, Tied; multi-sequence lengths, causal filter, 5-step EM)
      - PoissonHMM (2D counts incl. k > 20 Lanczos lgamma, causal filter, 5-step EM)
      - GMMHMM (ALL 4 covariances: Full, Diag, Spherical, Tied; 2 states x 2 mixtures x 2D, lengths, 5-step EM)
      - Real-World USGS Worldwide Major Earthquakes (1900-2006, T=107, 3-state PoissonHMM, 10-step EM)
+     - Real-World Yellowstone Old Faithful Geyser (1985, T=272, 2D GaussianHMM Full, 10-step EM)
 3. Independent clean-room NumPy/SciPy HMM reference implementation head-to-head against
    MoonBit outputs (log-likelihoods, posteriors, causal filtered probabilities, Viterbi, MAP,
    stationary, AIC/BIC, and Baum-Welch EM parameter recovery to < 1e-10).
@@ -148,8 +149,8 @@ def py_eval_and_em(
         if kind == "categorical":
             em = p["emissionprob"]
             return safe_log(em[:, sub].T)
-        if kind.startswith("gaussian_"):
-            cov_type = kind.split("_")[1]
+        if kind.startswith("gaussian_") or kind == "old_faithful":
+            cov_type = "full" if kind == "old_faithful" else kind.split("_")[1]
             means = p["means"]
             covars = p["covars"]
             d = means.shape[1]
@@ -259,8 +260,8 @@ def py_eval_and_em(
             for t_idx, sym in enumerate(obs):
                 obs_acc[:, sym] += gamma_all[t_idx]
             cur["emissionprob"] = obs_acc / obs_acc.sum(axis=1, keepdims=True)
-        elif kind.startswith("gaussian_"):
-            cov_type = kind.split("_")[1]
+        elif kind.startswith("gaussian_") or kind == "old_faithful":
+            cov_type = "full" if kind == "old_faithful" else kind.split("_")[1]
             new_m = (gamma_all.T @ obs) / post_sum[:, None]
             cur["means"] = new_m
             if cov_type == "full":
@@ -415,6 +416,7 @@ def check_3_backend_parity(outputs: Dict[str, Dict[str, Any]]) -> Dict[str, floa
         "gmm_spherical",
         "gmm_tied",
         "usgs_earthquakes",
+        "old_faithful",
     ]
     base = outputs["js"]
     drifts: Dict[str, float] = {}
@@ -605,6 +607,20 @@ def build_cases():
             None,
             2 + 6 + 3,
         ),
+        "old_faithful": (
+            {
+                "startprob": [0.5, 0.5],
+                "transmat": [[0.4, 0.6], [0.5, 0.5]],
+                "means": [[2.0, 54.0], [4.3, 80.0]],
+                "covars": [[[0.15, 0.8], [0.8, 35.0]], [[0.20, 0.9], [0.9, 36.0]]],
+            },
+            np.array(
+                json.loads((ROOT / "examples" / "old_faithful_gaussian_full.json").read_text(encoding="utf-8"))["observations"],
+                dtype=np.float64,
+            ),
+            None,
+            1 + 2 + 4 + 6,
+        ),
     }
 
 
@@ -745,7 +761,39 @@ def verify_against_upstream_hmmlearn(mb_data: Dict[str, Any], cases: Dict[str, A
     max_up_em = max(max_up_em, d_em)
     print(f"  PASS hmmlearn USGS Earthquakes  | dLL={d_ll:.3e} dPost={d_post:.3e} dEM10_LL={d_em:.3e} dAIC={d_aic:.3e}")
 
-    print(f"PASS Upstream hmmlearn differential suite passed (max dLL={max_up_ll:.3e}, max dEM5_LL={max_up_em:.3e})")
+    # 6. Real-world Yellowstone Old Faithful Geyser 1985 GaussianHMM Full (10-step EM + AIC/BIC + Viterbi)
+    p, obs, _, _ = cases["old_faithful"]
+    m = hl.GaussianHMM(
+        n_components=2,
+        covariance_type="full",
+        min_covar=1e-3,
+        covars_prior=0.0,
+        covars_weight=0.0,
+        init_params="",
+        params="stmc",
+        n_iter=10,
+        tol=0.0,
+    )
+    m.startprob_ = np.array(p["startprob"])
+    m.transmat_ = np.array(p["transmat"])
+    m.means_ = np.array(p["means"])
+    m.covars_ = np.array(p["covars"])
+    ll, post = m.score_samples(obs)
+    vll, vst = m.decode(obs, algorithm="viterbi")
+    mb = mb_data["old_faithful"]
+    d_ll = abs(ll - mb["initial_log_prob"])
+    d_post = max_abs_diff(post, mb["posteriors"])
+    d_aic = abs(m.aic(obs) - mb["aic"])
+    d_bic = abs(m.bic(obs) - mb["bic"])
+    assert vst.tolist() == mb["viterbi_states"]
+    m.fit(obs)
+    d_em = abs(m.score(obs) - mb["em5_history"]["final_log_prob"])
+    assert max(d_ll, d_post, d_aic, d_bic, d_em) < 1e-9, (d_ll, d_post, d_em)
+    max_up_ll = max(max_up_ll, d_ll)
+    max_up_em = max(max_up_em, d_em)
+    print(f"  PASS hmmlearn Old Faithful      | dLL={d_ll:.3e} dPost={d_post:.3e} dEM10_LL={d_em:.3e} dAIC={d_aic:.3e}")
+
+    print(f"PASS Upstream hmmlearn differential suite passed (max dLL={max_up_ll:.3e}, max dEM_LL={max_up_em:.3e})")
 
 
 # =============================================================================
@@ -766,7 +814,7 @@ def main() -> int:
     global_max_drift = max(drifts.values())
 
     for key, (params, obs, lengths, n_free) in cases.items():
-        n_em = 10 if key == "usgs_earthquakes" else 5
+        n_em = 10 if key in ("usgs_earthquakes", "old_faithful") else 5
         py_res = py_eval_and_em(key, params, obs, lengths, n_iter=n_em)
         mb = mb_ref[key]
 
@@ -807,7 +855,7 @@ def main() -> int:
         )
         if key == "categorical":
             d_param = max(d_param, max_abs_diff(py_res["fitted"]["emissionprob"], mb["em5_model"]["emissionprob"]))
-        elif key.startswith("gaussian_"):
+        elif key.startswith("gaussian_") or key == "old_faithful":
             d_param = max(
                 d_param,
                 max_abs_diff(py_res["fitted"]["means"], mb["em5_model"]["means"]),

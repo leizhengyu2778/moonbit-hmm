@@ -34,12 +34,12 @@ def resolve_native_binary(rel_base: str) -> str:
 
 def main() -> int:
     workloads = {
-        "cmd/main (5 workloads EM + decode + USGS + audit)": {
+        "cmd/main (6 workloads incl. USGS & Old Faithful)": {
             "js": ["node", str(ROOT / "_build/js/release/build/cmd/main/main.js")],
             "wasm-gc": ["moonrun", str(ROOT / "_build/wasm-gc/release/build/cmd/main/main.wasm")],
             "native": [resolve_native_binary("_build/native/release/build/cmd/main/main")],
         },
-        "cmd/audit_suite (11 configs incl. GMM-4 & USGS)": {
+        "cmd/audit_suite (12 configs incl. GMM-4, USGS & Faithful)": {
             "js": ["node", str(ROOT / "_build/js/release/build/cmd/audit_suite/audit_suite.js")],
             "wasm-gc": ["moonrun", str(ROOT / "_build/wasm-gc/release/build/cmd/audit_suite/audit_suite.wasm")],
             "native": [resolve_native_binary("_build/native/release/build/cmd/audit_suite/audit_suite")],

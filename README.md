@@ -13,15 +13,15 @@
 - **Pure MoonBit 1.0, Zero External Runtime Dependencies**: Depends exclusively on `moonbitlang/core`, zero C FFI, compiling cleanly with `--deny-warn` across **JavaScript (`js`)**, **WebAssembly GC (`wasm-gc`)**, and **Native (`native`)**.
 - **Numerically Stable Log-Space Inference Core (`math_util.mbt`, `core.mbt`)**:
   - Underflow-free `logsumexp`, `logaddexp`, `log_normalize`, exact Cholesky decomposition & symmetric positive-definite inverse/log-determinant, Lanczos `lgamma` & exact `log_factorial`, stationary left-eigenvector solver, deterministic SplitMix64 + Box-Muller + Knuth/Hörmann PTRS Poisson sampler, and deterministic K-means++ clustering.
-  - Exact log-space **Forward**, **Backward**, **Causal Online Filtering $P(z_t \mid x_{0:t})$ (`filter_proba`, `predict_next_state_proba`)**, **State Posteriors $\gamma_t(i)$**, **Pairwise Transition Marginals $\xi_t(i, j)$**, **Viterbi** decoding, **MAP** decoding, deterministic multi-restart **`fit_best`**, and multi-sequence `lengths` batching (verified on $T = 1{,}200$ sequences with $\log P(X) < -1{,}500$).
-- **All Four Core `hmmlearn` Model Families + Real-World Public-Domain USGS Benchmark**:
+  - Exact log-space **Forward**, **Backward**, **Causal Online Filtering $P(z_t \mid x_{0:t})$ (`filter_proba`, `predict_next_state_proba`)**, **State Posteriors $\gamma_t(i)$**, **Pairwise Transition Marginals $\xi_t(i, j)$**, **Viterbi** decoding, **MAP** decoding, deterministic multi-restart **`fit_best`**, automated AIC/BIC hidden-state selection (**`select_best_*`**), and multi-sequence `lengths` batching (verified on $T = 1{,}200$ sequences with $\log P(X) < -1{,}500$).
+- **All Four Core `hmmlearn` Model Families + Two Real-World Public-Domain Benchmarks (`17 U.S.C. § 105`)**:
   - `CategoricalHMM`: discrete symbols, Dirichlet prior & `min_prob` smoothing, selective parameter freezing (`params`), structural-zero preservation (left-to-right Bakis chains), `score`/`score_samples`/`filter_proba`/`decode`/`predict`/`predict_proba`/`fit`/`fit_best`/`sample`/`aic`/`bic`.
-  - `GaussianHMM`: multivariate continuous observations across **all 4 covariance parameterizations** (`Spherical`, `Diag`, `Full`, `Tied`), `min_covar` SPD regularization, K-means++ initialization, and conjugate priors.
-  - `PoissonHMM`: multivariate non-negative integer counts with exact $\ln(k!)$, Gamma MAP priors, exact small/large-$\lambda$ Poisson sampling, and real-world **USGS Worldwide Major Earthquakes (1900–2006, $T=107$, Public Domain 17 U.S.C. § 105)** BIC model selection (`BIC(N=1)=788.51 → BIC(N=3)=708.46`).
+  - `GaussianHMM`: multivariate continuous observations across **all 4 covariance parameterizations** (`Spherical`, `Diag`, `Full`, `Tied`), `min_covar` SPD regularization, K-means++ initialization, conjugate priors, and real-world **Yellowstone Old Faithful Geyser (1985, $T=272$, 2D)** BIC selection (`BIC(N=1)=2607.62 → BIC(N=2)=2265.08`, asymmetric Markov transition $P(\text{Long}\mid\text{Short})=0.9382$).
+  - `PoissonHMM`: multivariate non-negative integer counts with exact $\ln(k!)$, Gamma MAP priors, exact small/large-$\lambda$ Poisson sampling, and real-world **USGS Worldwide Major Earthquakes (1900–2006, $T=107$)** BIC model selection (`BIC(N=1)=788.51 → BIC(N=3)=708.46`).
   - `GMMHMM`: $M$-component Gaussian Mixture emissions per state across `Spherical`, `Diag`, `Full`, and `Tied` covariances, 2-level K-means++ initialization, and log-space mixture responsibilities $\gamma_t(i, m)$.
 - **Independent Probability-Conservation Audit Certificate (`HmmAuditCertificate`)**: Independently verifies $\sum_i \pi_i = 1$, $\sum_j A_{ij} = 1$, emission/weight normalization, Cholesky SPD covariance positivity, $\sum_i \gamma_t(i) = 1$, pairwise-to-marginal conservation $\sum_j \xi_t(i, j) = \gamma_t(i)$, exact Forward vs Backward total log-likelihood agreement $|\log P_{\text{fwd}} - \log P_{\text{bwd}}|$, and fail-closed Baum-Welch EM monotonicity.
-- **Fail-Closed JSON Codec, Hardened Node CLI & Offline SVG Dashboard**: Strict duplicate-key- and unknown-key-rejecting JSON round-trip (validating declared dimensions & 64-bit `UInt64` seeds), zero-dependency `tools/hmm.cjs` CLI (8 subcommands incl. `filter`, `"schema": "moonbit.hmm.v1"`, `--stdin`, `--out`, `--exclusive` atomic publish, exit codes `0`/`2`/`3`), and self-contained 3-panel SVG visualizations (state transition graph + EM convergence curve + Viterbi decoded state ribbon).
-- **Machine-Precision Independent Verification**: Cross-verified across **all 11 model/covariance configurations** (including all 4 `GaussianHMM` & all 4 `GMMHMM` covariance types plus real-world USGS 1900–2006 Earthquakes) against both an independent clean-room Python + NumPy + SciPy HMM oracle (max error **`6.395e-14`** across all 10 synthetic configs / **`1.535e-12`** across all 11) and real upstream **`hmmlearn 0.3.3`** in GitHub Actions CI Run [`52341761663`](https://github.com/leizhengyu2778/moonbit-hmm/actions/runs/52341761663) (`max dLL = 1.705e-13`, `max dEM_LL = 2.274e-13`), with 3-backend drift **`<= 1.137e-12`**.
+- **Fail-Closed JSON Codec, Hardened Node CLI & Offline SVG Dashboard**: Strict duplicate-key- and unknown-key-rejecting JSON round-trip (`HmmWorkload::validate`, declared dimension validation & 64-bit `UInt64` seeds), zero-dependency `tools/hmm.cjs` CLI (**9 subcommands** incl. `filter` & `select`, `"schema": "moonbit.hmm.v1"`, `--stdin`, `--out`, `--exclusive` atomic publish, exit codes `0`/`2`/`3`), and self-contained 3-panel SVG visualizations (state transition graph + EM convergence curve + Viterbi decoded state ribbon + LL/BIC audit badge).
+- **Machine-Precision Independent Verification**: Cross-verified across **all 12 model/covariance configurations** (all 4 `GaussianHMM` & all 4 `GMMHMM` covariances + `CategoricalHMM` + `PoissonHMM` + real-world **USGS Earthquakes** & **Yellowstone Old Faithful**) against both an independent clean-room Python + NumPy + SciPy HMM oracle (max error **`6.395e-14`** across 10 synthetic configs / **`4.547e-12`** across all 12) and real upstream **`hmmlearn 0.3.3`** in GitHub Actions CI, with 3-backend drift **`<= 1.137e-12`** (`0.000e+00` on Old Faithful).
 
 ---
 
@@ -30,7 +30,7 @@
 Add [`leizhengyu2778/hmm`](https://mooncakes.io/docs/leizhengyu2778/hmm) to your MoonBit project (requires `moonc >= 1.0.0-rc1`, verified on `moonc v1.0.0-rc3+59b6157b9`):
 
 ```bash
-moon add leizhengyu2778/hmm@0.1.0
+moon add leizhengyu2778/hmm@0.2.0
 ```
 
 In your `moon.pkg`:
@@ -41,7 +41,7 @@ import {
 }
 ```
 
-See [`README.mbt.md`](README.mbt.md) for 5 executable `mbt check` API examples and [`examples/public_consumer`](examples/public_consumer/main.mbt) for a standalone external consumer module.
+See [`README.mbt.md`](README.mbt.md) for 6 executable `mbt check` API examples and [`examples/public_consumer`](examples/public_consumer/main.mbt) for a standalone external consumer module.
 
 ---
 
@@ -89,10 +89,10 @@ let svg = @hmm.render_hmm_svg(
 ## Runnable Examples & Expected Output
 
 ```bash
-# Run all 4 HMM model families + real-world USGS Earthquakes BIC model selection
+# Run all 4 HMM model families + real-world USGS Earthquakes & Old Faithful BIC selection
 moon run cmd/main --target wasm-gc
 
-# Emit full 11-configuration audit, causal filter & EM verification JSON
+# Emit full 12-configuration audit, causal filter & EM verification JSON
 moon run cmd/audit_suite --target wasm-gc
 
 # Generate a standalone 3-panel SVG dashboard
@@ -108,6 +108,7 @@ Expected `cmd/main` output:
 [3] PoissonHMM (Server Counts, T=150, D=2): viterbi_acc=149/150, EM_iters=6, LL=-545.2559085123814, certified=true
 [4] GMMHMM Full (Bimodal Telemetry, T=160, M=2, D=2): viterbi_acc=160/160, EM_iters=10, LL=-450.7758325623963, certified=true
 [5] USGS Earthquakes 1900-2006 (PoissonHMM, T=107): BIC(N=1)=788.5106851654518 -> BIC(N=3)=708.4560842681439, LL=-328.52748354453144, certified=true
+[6] Old Faithful Geyser 1985 (GaussianHMM Full, T=272): BIC(N=1)=2607.622500436707 -> BIC(N=2)=2265.08356347172 (best_N=3), P(Long|Short)=0.9381627023220013, certified=true
 ```
 
 ---
@@ -120,7 +121,7 @@ First build the JS CommonJS bundle:
 moon build --target js --release --deny-warn
 ```
 
-Then run any subcommand (`validate`, `score`, `filter`, `decode`, `fit`, `sample`, `audit`, `svg`):
+Then run any subcommand (`validate`, `score`, `filter`, `decode`, `fit`, `select`, `sample`, `audit`, `svg`):
 
 ```bash
 # Validate and score a workload (all JSON outputs include "schema": "moonbit.hmm.v1")
@@ -129,6 +130,9 @@ node tools/hmm.cjs score examples/regime_gaussian_full.json
 
 # Causal online filtering P(z_t | x_0..x_t) & 1-step-ahead forecast on USGS 1900-2006 Earthquakes
 node tools/hmm.cjs filter examples/usgs_earthquakes_poisson.json
+
+# Automated BIC hidden-state model selection on Yellowstone Old Faithful Geyser (1985, T=272)
+node tools/hmm.cjs select --min-states 1 --max-states 3 --criterion bic --restarts 3 examples/old_faithful_gaussian_full.json
 
 # Decode with Viterbi or MAP override
 node tools/hmm.cjs decode --algorithm viterbi examples/weather_categorical.json
@@ -153,16 +157,16 @@ python3 tools/check-moonc-version.py       # Enforce moonc >= 1.0.0-rc1
 moon fmt --check                           # Formatting check
 moon info --target wasm-gc                 # Public API .mbti check
 moon check --target all --deny-warn        # Typecheck all targets
-moon test --target js --deny-warn          # 48 tests (incl. 5 README.mbt.md mbt check)
-moon test --target wasm-gc --deny-warn     # 48 tests on Wasm-GC
-moon test --target native --deny-warn      # 48 tests on Native
+moon test --target js --deny-warn          # 52 tests (incl. 6 README.mbt.md mbt check)
+moon test --target wasm-gc --deny-warn     # 52 tests on Wasm-GC
+moon test --target native --deny-warn      # 52 tests on Native
 moon build --target js --release --deny-warn
 moon build --target wasm-gc --release --deny-warn
 moon build --target native --release --deny-warn
 moon package --list && python3 tools/ci-package.py   # Mooncakes archive + 9 mutant gates
-python3 tools/ci-consumers.py              # 33 Node CLI contract checks
+python3 tools/ci-consumers.py              # 39 Node CLI contract checks
 python3 tools/ci-public-consumer.py        # External public consumer on 3 backends
-python3 verification/verify_oracle.py      # 11-config SciPy (+ hmmlearn) oracle + LICENSE SHA-256
+python3 verification/verify_oracle.py      # 12-config SciPy (+ hmmlearn) oracle + LICENSE SHA-256
 ```
 
 Detailed numerical tables, release latencies, and explicit non-goals are documented in [`VALIDATION.md`](VALIDATION.md).
@@ -180,13 +184,14 @@ moonbit-hmm/
 ├── gaussian.mbt               # GaussianHMM (Spherical, Diag, Full, Tied covariances, K-means++, EM, audit)
 ├── poisson.mbt                # PoissonHMM (multivariate counts, exact log(k!), Gamma prior, EM, audit)
 ├── gmm.mbt                    # GMMHMM (multi-mixture Gaussians, 4 covar types, 2-level K-means++, EM, audit)
-├── json_codec.mbt             # Strict duplicate-key-rejecting JSON serialization/deserialization
+├── selection.mbt              # Automated AIC/BIC hidden-state model selection (select_best_*)
+├── json_codec.mbt             # Fail-closed JSON serialization/deserialization & HmmWorkload::validate
 ├── svg.mbt                    # Zero-dependency 3-panel SVG renderer (graph + EM curve + Viterbi ribbon)
-├── benchmarks.mbt             # 6 built-in benchmarks (5 synthetic + real-world USGS 1900–2006 Earthquakes)
+├── benchmarks.mbt             # 7 built-in benchmarks (5 synthetic + USGS Earthquakes & Old Faithful)
 ├── cmd/                       # Runnable demos: cmd/main, cmd/audit_suite, cmd/render_svg
 ├── js/                        # CJS foreign_library bindings exporting moonbit.hmm.v1 API
-├── tools/                     # hmm.cjs CLI, compiler/package/consumer/perf CI gates
-├── examples/                  # 7 canonical JSON workloads (incl. USGS Earthquakes) + public_consumer module
+├── tools/                     # hmm.cjs CLI (9 subcommands), compiler/package/consumer/perf CI gates
+├── examples/                  # 8 canonical JSON workloads (incl. USGS & Old Faithful) + public_consumer module
 ├── verification/              # Independent Python+NumPy+SciPy (+ upstream hmmlearn) verification oracle
 └── LICENSE, NOTICE, SOURCES.md, VALIDATION.md, PROPOSAL.md, README.mbt.md
 ```

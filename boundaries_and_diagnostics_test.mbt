@@ -596,3 +596,43 @@ test "edge: non-finite EM trace monotonicity and empty audit fail closed; SVG ne
   )
   assert_true(bad_svg.contains("AUDIT UNCERTIFIED") && !bad_svg.contains("NaN"))
 }
+
+///|
+test "edge: select_best_* fail-closed range validation and HmmWorkload::validate mismatch" {
+  assert_true(
+    @hmm.select_best_categorical([0, 1], 2, min_components=0, max_components=2)
+    is Err(@hmm.InvalidParameter(_)),
+  )
+  assert_true(
+    @hmm.select_best_gaussian([[1.0]], min_components=3, max_components=2)
+    is Err(@hmm.InvalidParameter(_)),
+  )
+  assert_true(
+    @hmm.select_best_poisson([[1]], n_restarts=0)
+    is Err(@hmm.InvalidParameter(_)),
+  )
+  assert_true(
+    @hmm.select_best_gmm([], n_mix=2) is Err(@hmm.InvalidObservation(_)),
+  )
+  assert_true(
+    @hmm.select_best_gmm([[1.0]], n_mix=0) is Err(@hmm.InvalidDimension(_)),
+  )
+  // Mismatched HmmWorkload model vs observations fails closed in HmmWorkload::validate()
+  let wl_cat = @hmm.load_benchmark("casino").unwrap()
+  let bad_wl : @hmm.HmmWorkload = {
+    ..wl_cat,
+    observations: @hmm.ContinuousObs([[1.0, 2.0]]),
+  }
+  assert_true(bad_wl.validate() is Err(@hmm.JsonSchemaError(_)))
+  // Verify updated SVG embeds BIC in certified header badge
+  let (of_m, of_obs) = @hmm.benchmark_old_faithful()
+  let of_dec = of_m.decode(of_obs).unwrap()
+  let of_cert = of_m.audit(of_obs).unwrap()
+  let of_wl = @hmm.load_benchmark("old_faithful").unwrap()
+  let of_svg = @hmm.render_workload_svg(of_wl, of_dec.states, audit=of_cert)
+  assert_true(
+    of_svg.contains("AUDIT CERTIFIED") &&
+    of_svg.contains("BIC=") &&
+    !of_svg.contains("NaN"),
+  )
+}
