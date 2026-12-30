@@ -1,6 +1,9 @@
 # MoonBit HMM Executable Public API Guide (`README.mbt.md`)
 
-All code examples below are executable MoonBit documentation tests (`mbt check`) compiled and run automatically by `moon test` across JavaScript (`js`), WebAssembly GC (`wasm-gc`), and Native (`native`).
+- **Mooncakes Package**: [`leizhengyu2778/hmm`](https://mooncakes.io/docs/leizhengyu2778/hmm) (`moon add leizhengyu2778/hmm@0.2.3`, requires `moonc >= 1.0.0-rc3`)
+- **Feature Matrix**: `CategoricalHMM` (discrete) · `GaussianHMM` (`Spherical`/`Diag`/`Full`/`Tied`) · `PoissonHMM` (multivariate counts) · `GMMHMM` (`Spherical`/`Diag`/`Full`/`Tied`) · Log-Space Forward/Backward · Causal Online Filtering (`filter_proba` / `predict_next_state_proba`) · Viterbi & MAP · Baum-Welch EM & `fit_best` · Automated AIC/BIC Selection (`select_best_*`) · `HmmAuditCertificate` · Strict JSON Round-Trip (`HmmWorkload::validate`) · 3-Panel Offline SVG
+
+All code examples below are executable MoonBit documentation tests (`mbt check`) compiled and run automatically by `moon test` (debug and `--release`) across JavaScript (`js`), WebAssembly GC (`wasm-gc`), and Native (`native`).
 
 ## 1. CategoricalHMM: Dishonest Casino Inference, Baum-Welch EM, JSON Round-Trip & Audit
 

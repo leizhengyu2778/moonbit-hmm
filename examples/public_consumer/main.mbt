@@ -1,27 +1,44 @@
 ///|
+priv suberror RunError {
+  RunError(String)
+}
+
+///|
+fn[T] ok_or_raise(res : Result[T, @hmm.HmmError]) -> T raise RunError {
+  match res {
+    Ok(v) => v
+    Err(e) => raise RunError(ToJson::to_json(e).stringify())
+  }
+}
+
+///|
 /// Standalone external consumer verifying the public `leizhengyu2778/hmm` API across
 /// JS, Wasm-GC, and Native backends inside an isolated `moon work` workspace.
-fn main {
+fn run() -> Unit raise RunError {
   // 1. CategoricalHMM round-trip, EM fit, Viterbi & MAP, and Audit
   let (casino, c_obs, _) = @hmm.benchmark_casino(n_samples=80, seed=42UL)
-  let c_rt = @hmm.CategoricalHMM::from_json_string(casino.to_json_string()).unwrap()
-  let c_ll = c_rt.score(c_obs).unwrap()
-  let c_vit = c_rt.decode(c_obs, algorithm=@hmm.Viterbi).unwrap()
-  let c_map = c_rt.decode(c_obs, algorithm=@hmm.Map).unwrap()
-  let (c_fit, c_hist) = c_rt
-    .fit(
+  let c_rt = ok_or_raise(
+    @hmm.CategoricalHMM::from_json_string(casino.to_json_string()),
+  )
+  let c_ll = ok_or_raise(c_rt.score(c_obs))
+  let c_vit = ok_or_raise(c_rt.decode(c_obs, algorithm=@hmm.Viterbi))
+  let c_map = ok_or_raise(c_rt.decode(c_obs, algorithm=@hmm.Map))
+  let (c_fit, c_hist) = ok_or_raise(
+    c_rt.fit(
       c_obs,
       options=@hmm.FitOptions::default(n_iter=20, tol=1.0e-5, params="ste"),
-    )
-    .unwrap()
-  let c_filt = c_fit.filter_proba(c_obs).unwrap()
-  let c_cert = c_fit.audit(c_obs, history=c_hist).unwrap()
+    ),
+  )
+  let c_filt = ok_or_raise(c_fit.filter_proba(c_obs))
+  let c_cert = ok_or_raise(c_fit.audit(c_obs, history=c_hist))
 
   // 2. GaussianHMM Full covariance fit & audit
   let (mkt, g_obs, _) = @hmm.benchmark_market_regimes(n_samples=100, seed=7UL)
-  let g_tpl = @hmm.GaussianHMM::uniform(3, 2, covariance_type=@hmm.Full).unwrap()
-  let (g_fit, g_hist) = g_tpl
-    .fit(
+  let g_tpl = ok_or_raise(
+    @hmm.GaussianHMM::uniform(3, 2, covariance_type=@hmm.Full),
+  )
+  let (g_fit, g_hist) = ok_or_raise(
+    g_tpl.fit(
       g_obs,
       options=@hmm.FitOptions::default(
         n_iter=25,
@@ -30,15 +47,15 @@ fn main {
         init_params="stmc",
         seed=11UL,
       ),
-    )
-    .unwrap()
-  let g_cert = g_fit.audit(g_obs, history=g_hist).unwrap()
+    ),
+  )
+  let g_cert = ok_or_raise(g_fit.audit(g_obs, history=g_hist))
 
   // 3. PoissonHMM fit & audit
   let (_, p_obs, _) = @hmm.benchmark_sensor_counts(n_samples=90, seed=19UL)
-  let p_tpl = @hmm.PoissonHMM::uniform(3, 2).unwrap()
-  let (p_fit, p_hist) = p_tpl
-    .fit(
+  let p_tpl = ok_or_raise(@hmm.PoissonHMM::uniform(3, 2))
+  let (p_fit, p_hist) = ok_or_raise(
+    p_tpl.fit(
       p_obs,
       options=@hmm.FitOptions::default(
         n_iter=25,
@@ -47,15 +64,17 @@ fn main {
         init_params="stl",
         seed=23UL,
       ),
-    )
-    .unwrap()
-  let p_cert = p_fit.audit(p_obs, history=p_hist).unwrap()
+    ),
+  )
+  let p_cert = ok_or_raise(p_fit.audit(p_obs, history=p_hist))
 
   // 4. GMMHMM Full covariance fit & audit
   let (_, m_obs, _) = @hmm.benchmark_bimodal_gmm(n_samples=90, seed=31UL)
-  let m_tpl = @hmm.GMMHMM::uniform(2, 2, 2, covariance_type=@hmm.Full).unwrap()
-  let (m_fit, m_hist) = m_tpl
-    .fit(
+  let m_tpl = ok_or_raise(
+    @hmm.GMMHMM::uniform(2, 2, 2, covariance_type=@hmm.Full),
+  )
+  let (m_fit, m_hist) = ok_or_raise(
+    m_tpl.fit(
       m_obs,
       options=@hmm.FitOptions::default(
         n_iter=20,
@@ -64,13 +83,13 @@ fn main {
         init_params="stmcw",
         seed=37UL,
       ),
-    )
-    .unwrap()
-  let m_cert = m_fit.audit(m_obs, history=m_hist).unwrap()
+    ),
+  )
+  let m_cert = ok_or_raise(m_fit.audit(m_obs, history=m_hist))
 
   // 5. Offline SVG dashboard generation
-  let g_dec = mkt.decode(g_obs).unwrap()
-  let wl = @hmm.load_benchmark("market_regimes").unwrap()
+  let g_dec = ok_or_raise(mkt.decode(g_obs))
+  let wl = ok_or_raise(@hmm.load_benchmark("market_regimes"))
   let svg = @hmm.render_workload_svg(
     wl,
     g_dec.states,
@@ -100,4 +119,13 @@ fn main {
     "svg_bytes": ToJson::to_json(svg.length()),
   }
   println(out.stringify())
+}
+
+///|
+fn main {
+  try {
+    run()
+  } catch {
+    RunError(msg) => println("ERROR: " + msg)
+  }
 }

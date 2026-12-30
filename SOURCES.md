@@ -1,6 +1,6 @@
 # References, Upstream Attribution & Provenance (`SOURCES.md`)
 
-All source code, CLI tooling, test suites, SVG renderers, and verification scripts in `leizhengyu2778/hmm` (`moonbit-hmm`) are original, clean-room MoonBit (`moonc >= 1.0.0-rc1`) implementations licensed under the **Apache License, Version 2.0** (`LICENSE`), accompanied by [`NOTICE`](NOTICE), with **zero third-party runtime dependencies** (depends solely on `moonbitlang/core`, zero C FFI).
+All source code, CLI tooling, test suites, SVG renderers, and verification scripts in `leizhengyu2778/hmm` (`moonbit-hmm`) are original, clean-room MoonBit (`moonc >= 1.0.0-rc3`) implementations licensed under the **Apache License, Version 2.0** (`LICENSE`), accompanied by [`NOTICE`](NOTICE), with **zero third-party runtime dependencies** (depends solely on `moonbitlang/core`, zero C FFI).
 
 ## License Integrity
 

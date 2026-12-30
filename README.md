@@ -3,8 +3,20 @@
 > **A faithful, zero-dependency pure MoonBit 1.0 port of [`hmmlearn/hmmlearn`](https://github.com/hmmlearn/hmmlearn) (BSD-3-Clause)** — implementing `CategoricalHMM`, `GaussianHMM` (`Spherical`/`Diag`/`Full`/`Tied`), `PoissonHMM`, and `GMMHMM` with log-space inference, Baum-Welch EM, auditable probability-conservation certificates, strict JSON round-trip, offline SVG visualization, and full `js` / `wasm-gc` / `native` parity.
 
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![MoonBit](https://img.shields.io/badge/moonc-%3E%3D1.0.0--rc1-purple.svg)](tools/check-moonc-version.py)
+[![Mooncakes](https://img.shields.io/badge/mooncakes.io-leizhengyu2778%2Fhmm-orange.svg)](https://mooncakes.io/docs/leizhengyu2778/hmm)
+[![MoonBit](https://img.shields.io/badge/moonc-%3E%3D1.0.0--rc3-purple.svg)](tools/check-moonc-version.py)
 [![Targets](https://img.shields.io/badge/targets-js%20%7C%20wasm--gc%20%7C%20native-brightgreen.svg)](.github/workflows/ci.yml)
+
+---
+
+## Feature Matrix
+
+| Model Family | Covariance / Emission Support | Inference & Decoding | Training & Model Selection | Conservation Audit & Export |
+| --- | --- | --- | --- | --- |
+| **`CategoricalHMM`** | Discrete symbols (`K` categories), Dirichlet prior & `min_prob`, structural zeros | `score`, `score_samples`, `filter_proba`, `predict_next_state_proba`, `Viterbi`, `MAP`, `stationary_distribution` | Baum-Welch EM (`params` freezing, multi-seq `lengths`), multi-restart `fit_best`, `select_best_categorical` (AIC/BIC) | `HmmAuditCertificate`, fail-closed JSON, 3-panel SVG, JS/Wasm-GC/Native |
+| **`GaussianHMM`** | Multivariate `D`-dim continuous: **`Spherical`**, **`Diag`**, **`Full`**, **`Tied`** (`min_covar` SPD + priors) | `score`, `score_samples`, `filter_proba`, `predict_next_state_proba`, `Viterbi`, `MAP`, `stationary_distribution` | K-means++ init, Baum-Welch EM (`lengths`), `fit_best`, `select_best_gaussian` (AIC/BIC) | `HmmAuditCertificate` (Cholesky SPD), JSON, 3-panel SVG, JS/Wasm-GC/Native |
+| **`PoissonHMM`** | Multivariate `D`-dim non-negative integer counts, exact $\ln(k!)$ + Lanczos `lgamma`, Gamma prior | `score`, `score_samples`, `filter_proba`, `predict_next_state_proba`, `Viterbi`, `MAP`, `stationary_distribution` | Baum-Welch EM (`lengths`), Knuth + Hörmann PTRS sampling, `fit_best`, `select_best_poisson` (AIC/BIC) | `HmmAuditCertificate`, JSON, 3-panel SVG, JS/Wasm-GC/Native |
+| **`GMMHMM`** | $M$ Gaussian mixtures/state across **`Spherical`**, **`Diag`**, **`Full`**, **`Tied`** + `weights_prior` | `score`, `score_samples`, `filter_proba`, `predict_next_state_proba`, `Viterbi`, `MAP`, `stationary_distribution` | 2-level K-means++ init, Baum-Welch EM (`lengths`), `fit_best`, `select_best_gmm` (AIC/BIC) | `HmmAuditCertificate` (Cholesky SPD), JSON, 3-panel SVG, JS/Wasm-GC/Native |
 
 ---
 
@@ -27,10 +39,10 @@
 
 ## Installation
 
-Add [`leizhengyu2778/hmm`](https://mooncakes.io/docs/leizhengyu2778/hmm) to your MoonBit project (requires `moonc >= 1.0.0-rc1`, verified on `moonc v1.0.0-rc3+59b6157b9`):
+Add [`leizhengyu2778/hmm`](https://mooncakes.io/docs/leizhengyu2778/hmm) to your MoonBit project (requires `moonc >= 1.0.0-rc3`, verified on `moonc v1.0.0-rc3+59b6157b9`):
 
 ```bash
-moon add leizhengyu2778/hmm@0.2.2
+moon add leizhengyu2778/hmm@0.2.3
 ```
 
 In your `moon.pkg`:
@@ -153,20 +165,23 @@ node tools/hmm.cjs audit examples/bimodal_gmm.json
 ## Reproducible Verification Suite
 
 ```bash
-python3 tools/check-moonc-version.py       # Enforce moonc >= 1.0.0-rc1
-moon fmt --check                           # Formatting check
-moon info --target wasm-gc                 # Public API .mbti check
-moon check --target all --deny-warn        # Typecheck all targets
-moon test --target js --deny-warn          # 52 tests (incl. 6 README.mbt.md mbt check)
-moon test --target wasm-gc --deny-warn     # 52 tests on Wasm-GC
-moon test --target native --deny-warn      # 52 tests on Native
+python3 tools/check-moonc-version.py             # Enforce moonc >= 1.0.0-rc3
+moon fmt --check                                 # Formatting check
+moon info --target wasm-gc                       # Public API .mbti check
+moon check --target all --deny-warn              # Typecheck all targets
+moon test --target js --deny-warn                # 52 debug tests (incl. 6 README.mbt.md mbt check)
+moon test --target wasm-gc --deny-warn           # 52 debug tests on Wasm-GC
+moon test --target native --deny-warn            # 52 debug tests on Native
+moon test --target js --release --deny-warn      # 52 --release tests on JS
+moon test --target wasm-gc --release --deny-warn # 52 --release tests on Wasm-GC
+moon test --target native --release --deny-warn  # 52 --release tests on Native
 moon build --target js --release --deny-warn
 moon build --target wasm-gc --release --deny-warn
 moon build --target native --release --deny-warn
 moon package --list && python3 tools/ci-package.py   # Mooncakes archive + 9 mutant gates
-python3 tools/ci-consumers.py              # 39 Node CLI contract checks
-python3 tools/ci-public-consumer.py        # External public consumer on 3 backends
-python3 verification/verify_oracle.py      # 12-config SciPy (+ hmmlearn) oracle + LICENSE SHA-256
+python3 tools/ci-consumers.py                    # 39 Node CLI contract checks
+python3 tools/ci-public-consumer.py              # External public consumer on 3 backends
+python3 verification/verify_oracle.py            # 12-config SciPy (+ hmmlearn) oracle + LICENSE SHA-256
 ```
 
 Detailed numerical tables, release latencies, and explicit non-goals are documented in [`VALIDATION.md`](VALIDATION.md).

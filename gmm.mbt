@@ -886,7 +886,12 @@ pub fn GMMHMM::fit(
               } else {
                 match cur.covars {
                   GmmSphericalCov(old) => out[c][m] = old[c][m]
-                  _ => ()
+                  GmmDiagCov(_) | GmmFullCov(_) | GmmTiedCov(_) =>
+                    return Err(
+                      InvalidCovariance(
+                        "covariance storage does not match Spherical covariance_type",
+                      ),
+                    )
                 }
               }
             }
@@ -914,7 +919,12 @@ pub fn GMMHMM::fit(
               } else {
                 match cur.covars {
                   GmmDiagCov(old) => out[c][m] = old[c][m].copy()
-                  _ => ()
+                  GmmSphericalCov(_) | GmmFullCov(_) | GmmTiedCov(_) =>
+                    return Err(
+                      InvalidCovariance(
+                        "covariance storage does not match Diag covariance_type",
+                      ),
+                    )
                 }
               }
             }
