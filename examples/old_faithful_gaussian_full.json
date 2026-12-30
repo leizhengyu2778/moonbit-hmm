@@ -1,5 +1,5 @@
 {
-  "title": "Yellowstone Old Faithful Geyser Eruptions (1985, T=272) \u2014 GaussianHMM Full",
+  "title": "Yellowstone Old Faithful Geyser Eruptions (T=272) \u2014 GaussianHMM Full",
   "model": {
     "model_type": "gaussian",
     "covariance_type": "full",

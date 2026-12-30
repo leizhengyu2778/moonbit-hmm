@@ -335,7 +335,7 @@ fn main {
     .unwrap()
   let usgs_cert = usgs_em10.audit(usgs_obs, history=usgs_hist10).unwrap()
 
-  // 6. Real-world Yellowstone Old Faithful Geyser 1985 (GaussianHMM Full, T=272, D=2)
+  // 6. Real-world Yellowstone Old Faithful Geyser (GaussianHMM Full, T=272, D=2)
   let (of_model, of_obs) = @hmm.benchmark_old_faithful()
   let of_ss = of_model.score_samples(of_obs).unwrap()
   let of_filt = of_model.filter_proba(of_obs).unwrap()

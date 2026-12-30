@@ -13,7 +13,7 @@ Verifies:
      - PoissonHMM (2D counts incl. k > 20 Lanczos lgamma, causal filter, 5-step EM)
      - GMMHMM (ALL 4 covariances: Full, Diag, Spherical, Tied; 2 states x 2 mixtures x 2D, lengths, 5-step EM)
      - Real-World USGS Worldwide Major Earthquakes (1900-2006, T=107, 3-state PoissonHMM, 10-step EM)
-     - Real-World Yellowstone Old Faithful Geyser (1985, T=272, 2D GaussianHMM Full, 10-step EM)
+     - Real-World Yellowstone Old Faithful Geyser (T=272, 2D GaussianHMM Full, 10-step EM)
 3. Independent clean-room NumPy/SciPy HMM reference implementation head-to-head against
    MoonBit outputs (log-likelihoods, posteriors, causal filtered probabilities, Viterbi, MAP,
    stationary, AIC/BIC, and Baum-Welch EM parameter recovery to < 1e-10).
@@ -761,7 +761,7 @@ def verify_against_upstream_hmmlearn(mb_data: Dict[str, Any], cases: Dict[str, A
     max_up_em = max(max_up_em, d_em)
     print(f"  PASS hmmlearn USGS Earthquakes  | dLL={d_ll:.3e} dPost={d_post:.3e} dEM10_LL={d_em:.3e} dAIC={d_aic:.3e}")
 
-    # 6. Real-world Yellowstone Old Faithful Geyser 1985 GaussianHMM Full (10-step EM + AIC/BIC + Viterbi)
+    # 6. Real-world Yellowstone Old Faithful Geyser GaussianHMM Full (T=272, 10-step EM + AIC/BIC + Viterbi)
     p, obs, _, _ = cases["old_faithful"]
     m = hl.GaussianHMM(
         n_components=2,

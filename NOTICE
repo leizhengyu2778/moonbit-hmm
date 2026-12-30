@@ -1,5 +1,5 @@
 MoonBit HMM (leizhengyu2778/hmm)
-Copyright 2026 leizhengyu2778
+Copyright 2026 leizhengyu2778 and MoonBit HMM contributors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 All MoonBit source code, CLI tooling, test suites, SVG renderer, and
@@ -60,20 +60,25 @@ Benchmark & Example Data Provenance
    synthetic generators in `benchmarks.mbt` are original parameter sets
    authored for `moonbit-hmm` under Apache-2.0.
 
-2. Public-Domain Scientific Datasets (17 U.S.C. § 105):
+2. Public-Domain & Uncopyrightable Empirical Scientific Datasets:
    a) `examples/usgs_earthquakes_poisson.json` and `benchmark_usgs_earthquakes()`
       contain the annual worldwide counts of magnitude >= 7.0 earthquakes from
       1900 to 2006 (T = 107) compiled by the U.S. Geological Survey
       (`https://earthquake.usgs.gov/`), a U.S. Federal Government observational
-      record in the public domain under 17 U.S.C. § 105 (canonical benchmark in
-      Zucchini, MacDonald & Langrock, "Hidden Markov Models for Time Series", Ch. 1,
-      and `hmmlearn`'s PoissonHMM tutorial).
+      record in the public domain under 17 U.S.C. § 105 and uncopyrightable
+      geophysical facts (canonical benchmark in Zucchini, MacDonald & Langrock,
+      "Hidden Markov Models for Time Series", Ch. 1, and `hmmlearn`'s PoissonHMM
+      tutorial).
    b) `examples/old_faithful_gaussian_full.json` and `benchmark_old_faithful()`
-      contain the 272 consecutive bivariate eruption-duration and waiting-time
-      measurements of Old Faithful Geyser recorded by Yellowstone National Park
-      Geologist R. Hutchinson (U.S. National Park Service, August 1–15, 1985),
-      a U.S. Federal Government observational record in the public domain under
-      17 U.S.C. § 105 (published in Azzalini & Bowman 1990, Applied Statistics
-      39:357–365).
+      contain the 272 consecutive bivariate (eruption duration in minutes,
+      waiting time to next eruption in minutes) physical measurements of Old
+      Faithful Geyser in Yellowstone National Park tabulated in W. Härdle (1991),
+      "Smoothing Techniques: With Implementation in S" (Springer) (distinct from
+      the 299-observation August 1–15, 1985 series analyzed in Azzalini & Bowman
+      1990, Applied Statistics 39:357–365). Only raw numeric observation pairs
+      are freshly encoded here as uncopyrightable empirical physical facts (cf.
+      Feist Publications, Inc. v. Rural Telephone Service Co., 499 U.S. 340
+      (1991)); no R/GPL source code, documentation, or third-party dataset
+      files are copied.
 
 No third-party copyrighted dataset archives or upstream source code are copied.

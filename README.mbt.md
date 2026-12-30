@@ -172,7 +172,7 @@ test "readme usgs earthquakes model selection and causal online filtering" {
 }
 ```
 
-## 6. Real-World Yellowstone Old Faithful Geyser (1985): Automated BIC Model Selection (`select_best_gaussian`)
+## 6. Real-World Yellowstone Old Faithful Geyser (T=272): Automated BIC Model Selection (`select_best_gaussian`)
 
 ```mbt check
 ///|

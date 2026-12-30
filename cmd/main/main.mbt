@@ -178,7 +178,7 @@ fn main {
     usgs_cert.certified.to_string(),
   )
 
-  // 6. Real-World Public-Domain Yellowstone Old Faithful Geyser 1985 (GaussianHMM Full, T=272)
+  // 6. Real-World Yellowstone Old Faithful Geyser (GaussianHMM Full, T=272, Härdle 1991)
   let (of_init, of_obs) = @hmm.benchmark_old_faithful()
   let (_, _, of_sel) = @hmm.select_best_gaussian(
     of_obs,
@@ -206,7 +206,7 @@ fn main {
   let long_idx = 1 - short_idx
   let p_short_to_long = of_fit2.transmat[short_idx][long_idx]
   println(
-    "[6] Old Faithful Geyser 1985 (GaussianHMM Full, T=272): BIC(N=1)=" +
+    "[6] Old Faithful Geyser (GaussianHMM Full, T=272): BIC(N=1)=" +
     of_sel.candidates[0].bic.to_string() +
     " -> BIC(N=2)=" +
     of_cert.bic.to_string() +

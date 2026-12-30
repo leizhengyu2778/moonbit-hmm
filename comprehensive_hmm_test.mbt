@@ -416,7 +416,7 @@ test "comprehensive: fit_best multi-restart determinism across Categorical, Gaus
 }
 
 ///|
-test "comprehensive: real-world Yellowstone Old Faithful Geyser 1985 BIC selection & Markov asymmetry" {
+test "comprehensive: real-world Yellowstone Old Faithful Geyser (T=272) BIC selection & Markov asymmetry" {
   let (of_init, obs) = @hmm.benchmark_old_faithful()
   assert_eq(obs.length(), 272)
   // 1. Automated BIC selection over N=1..3 decisively beats 1-state Gaussian (> 340 BIC gain)

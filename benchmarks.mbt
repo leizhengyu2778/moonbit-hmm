@@ -176,11 +176,12 @@ pub fn benchmark_usgs_earthquakes() -> (PoissonHMM, Array[Array[Int32]]) {
 }
 
 ///|
-/// Built-in benchmark 7 (Real-World Public-Domain Continuous Bivariate Dataset):
+/// Built-in benchmark 7 (Real-World Empirical Physical Continuous Bivariate Dataset):
 /// Yellowstone Old Faithful Geyser eruptions (eruption duration in minutes,
-/// waiting time to next eruption in minutes; August 1–15, 1985, T = 272).
-/// U.S. National Park Service observational record (Public Domain under 17 U.S.C. § 105;
-/// Azzalini & Bowman 1990, Applied Statistics 39:357–365).
+/// waiting time to next eruption in minutes; T = 272 observations tabulated in
+/// W. Härdle 1991, "Smoothing Techniques: With Implementation in S", distinct from
+/// Azzalini & Bowman 1990's 299-observation series). Freshly encoded uncopyrightable
+/// empirical physical measurements (no third-party/GPL code or docs copied).
 pub fn benchmark_old_faithful() -> (GaussianHMM, Array[Array[Double]]) {
   let obs : Array[Array[Double]] = [
     [3.6, 79.0],
@@ -477,7 +478,7 @@ pub fn benchmark_old_faithful() -> (GaussianHMM, Array[Array[Double]]) {
 /// Load one of the seven built-in benchmarks as a complete `HmmWorkload`:
 /// `"casino"`, `"weather"`, `"market_regimes"`, `"sensor_counts"`, `"bimodal_gmm"`,
 /// `"usgs_earthquakes"` (USGS 1900–2006 M>=7.0 counts), or `"old_faithful"`
-/// (Yellowstone Old Faithful 1985 bivariate eruption-duration/waiting series).
+/// (Yellowstone Old Faithful 272-event bivariate eruption-duration/waiting series).
 pub fn load_benchmark(name : String) -> Result[HmmWorkload, HmmError] {
   match name {
     "casino" => {
@@ -555,7 +556,7 @@ pub fn load_benchmark(name : String) -> Result[HmmWorkload, HmmError] {
     "old_faithful" => {
       let (m, obs) = benchmark_old_faithful()
       Ok({
-        title: "Yellowstone Old Faithful Geyser Eruptions 1985 (GaussianHMM Full)",
+        title: "Yellowstone Old Faithful Geyser Eruptions (T=272, GaussianHMM Full)",
         model: Gaussian(m),
         observations: ContinuousObs(obs),
         lengths: None,
