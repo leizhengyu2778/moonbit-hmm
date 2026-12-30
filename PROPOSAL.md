@@ -14,7 +14,7 @@ MoonBit HMM 是面向经典 Python 概率图模型库 **`hmmlearn/hmmlearn`**（
 - **通用性与生态可复用原语（非单一细分场景工具）**：本项目并非绑定单一垂直行业的孤立脚本，而是沉淀了一套可被 MoonBit 生态下游项目直接组合复用的通用数值与概率基础设施：
   1. **通用数值与线性代数原语 (`math_util.mbt`)**：无溢/无下溢 `logsumexp` / `logaddexp` / `log_normalize`、对称正定矩阵 Cholesky 分解与 `spd_logdet_and_inv`、Godfrey 9 项 Lanczos `lgamma` 与精确 `log_factorial`、马尔可夫链平稳分布求解器、确定性跨端 SplitMix64 + Box-Muller + Knuth/Hörmann PTRS 采样器与 K-means++ 聚类初始化；
   2. **通用序列隐状态引擎 (`core.mbt`)**：模型无关的 `forward_log`、`backward_log`、因果在线滤波 `compute_filtered_log` / `predict_next_state_proba`、后验平滑 `compute_posteriors_log`、边际转移 `compute_xi_sum_log`、`viterbi_log`、`map_decode` 与 `HmmAuditCertificate` 守恒审计器，既可服务四大内置 HMM 模型，也可作为底座支撑下游自定义发射分布（如语音声学模型、生物序列 HMM、金融波动率状态空间模型与边缘端 Wasm-GC 在线状态估计）；
-  3. **多形态集成路径**：项目遵循 MoonBit 1.0 `moon.mod` + `moon.pkg` 规范并通过洁净打包归档及独立外部消费者 `examples/public_consumer` 三后端验证，已正式发布至 `mooncakes.io`（`https://mooncakes.io/docs/leizhengyu2778/hmm`，支持 `moon add leizhengyu2778/hmm@0.2.1` 直接嵌入浏览器 Wasm-GC 应用、Native 服务与下游库），同时提供零依赖 `js/` CJS 导出与 9 子命令 `tools/hmm.cjs`（含 `filter` 与 `select`）接入现有数据处理与 CI 门禁流水线。
+  3. **多形态集成路径**：项目遵循 MoonBit 1.0 `moon.mod` + `moon.pkg` 规范并通过洁净打包归档及独立外部消费者 `examples/public_consumer` 三后端验证，已正式发布至 `mooncakes.io`（`https://mooncakes.io/docs/leizhengyu2778/hmm`，支持 `moon add leizhengyu2778/hmm@0.2.2` 直接嵌入浏览器 Wasm-GC 应用、Native 服务与下游库），同时提供零依赖 `js/` CJS 导出与 9 子命令 `tools/hmm.cjs`（含 `filter` 与 `select`）接入现有数据处理与 CI 门禁流水线。
 - **生态查重与相邻包差异对比（2026-12-28 实时核查）**：于 **2026-12-28** 通过自动化概念与同义词扫描（`hmm`/`hmmlearn`/`hidden-markov`/`baum-welch`/`viterbi`/`forward-backward`/`gmmhmm`/`markov`/`crf`）覆盖 `mooncakes.io` 全量索引（**4,936 个包**）及 GitHub `language:MoonBit` 公开仓库，未发现通用生成式隐马尔可夫模型库或 `hmmlearn` 移植竞品。检索到的全部相邻包对比如下：
 
 | 生态包 / 仓库 | 来源与最新状态 | 建模范式与功能边界 | 与本项目（`moonbit-hmm`）的核心差异 |
@@ -22,7 +22,7 @@ MoonBit HMM 是面向经典 Python 概率图模型库 **`hmmlearn/hmmlearn`**（
 | **`PaperY0/crf@0.3.1`** | `mooncakes.io`（2026-12-06 更新） | 判别式线性链条件随机场（Linear-Chain CRF）离散序列推理（Viterbi / MBR / n-best） | 仅支持判别式离散特征打分与推理，不包含生成式隐马尔可夫联合概率建模，不支持 Baum-Welch EM 无监督参数学习，也不具备连续多元高斯（4 类协方差）、泊松计数或 GMM 发射分布与采样能力 |
 | **`LL124-Arch/mooncrf@0.1.1`** | `mooncakes.io`（2026-11-30 更新） | 判别式线性链 CRF 离散序列标注库 | 同样局限于判别式离散序列标注，缺少生成式 HMM 联合似然、无监督 EM 参数估计、多维连续/计数分布及概率守恒审计能力 |
 | **`vv0101v01/markov`** | GitHub（2026-12-12） | 范畴论 Markov Categories 公理检查器 | 属于形式化/范畴论抽象验证，与隐马尔可夫统计建模、EM 参数估计及真实时序推理无关 |
-| **本项目（`leizhengyu2778/hmm@0.2.1`）** | `https://mooncakes.io/docs/leizhengyu2778/hmm`（已上线 `HTTP 200`） | 纯 MoonBit 1.0 生成式 HMM 完整核心套件（`Categorical`/`Gaussian` 4 协方差/`Poisson`/`GMM` 4 协方差 + `select_best_*`） | 覆盖生成式联合概率、无监督 Baum-Welch EM 与多种子 `fit_best`、自动化 AIC/BIC 状态数选择、因果在线滤波 `filter_proba`、两大真实物理数据集（USGS + Old Faithful）、独立 `HmmAuditCertificate` 与 12 组 SciPy / 上游 `hmmlearn 0.3.3` 对照验证 |
+| **本项目（`leizhengyu2778/hmm@0.2.2`）** | `https://mooncakes.io/docs/leizhengyu2778/hmm`（已上线 `HTTP 200`） | 纯 MoonBit 1.0 生成式 HMM 完整核心套件（`Categorical`/`Gaussian` 4 协方差/`Poisson`/`GMM` 4 协方差 + `select_best_*`） | 覆盖生成式联合概率、无监督 Baum-Welch EM 与多种子 `fit_best`、自动化 AIC/BIC 状态数选择、因果在线滤波 `filter_proba`、两大真实物理数据集（USGS + Old Faithful）、独立 `HmmAuditCertificate` 与 12 组 SciPy / 上游 `hmmlearn 0.3.3` 对照验证 |
 
 ## 4. 预期使用场景（3 个跨角色端到端真实案例）
 
@@ -62,11 +62,11 @@ MoonBit HMM 是面向经典 Python 概率图模型库 **`hmmlearn/hmmlearn`**（
   - **Category B（公有领域与不可版权化自然物理观测数据）**：
     1. `examples/usgs_earthquakes_poisson.json` 与 `benchmark_usgs_earthquakes()`：美国地质调查局（USGS，`earthquake.usgs.gov`）1900–2006 年全球 $M \ge 7.0$ 大地震年频次历史观测记录（$T = 107$，美国联邦政府公有领域 `17 U.S.C. § 105` 及不可版权化地球物理事实）；
     2. `examples/old_faithful_gaussian_full.json` 与 `benchmark_old_faithful()`：黄石公园 Old Faithful 间歇泉 272 次 `(喷发时长, 等待间隔)` 双变量物理测量序列（W. Härdle 1991 *Smoothing Techniques: With Implementation in S* 所载版本，区分于 Azzalini & Bowman 1990 的 299 样本 1985 年序列；仅独立重新编码原始自然测量数值，属不可版权化经验物理事实，参见 *Feist v. Rural*，未拷贝任何 R/GPL 源码或文档）。
-  - **Category C（原创测试脚本与离线外部对照依赖）**：`verification/verify_oracle.py` 为本项目原创 Apache-2.0 可复现验证脚本（随仓库/归档附带）；其离线调用的外部 `Python 3 + NumPy + SciPy`（`BSD-3-Clause`）及 CI 自动安装的 `hmmlearn`（`BSD-3-Clause`）仅在离线/CI 进程中运行，从未随库打包或链接。
+  - **Category C（离线对照脚本与外部依赖，已通过 `.moonignore` 排除出发布包）**：`verification/verify_oracle.py` 为本项目原创 Apache-2.0 对照脚本，已通过 `.moonignore` 排除在 `mooncakes.io` 发布归档之外并由 `tools/verify-package.py` 机械校验；其调用的外部 `Python 3 + NumPy + SciPy`（`BSD-3-Clause`）及 CI 自动安装的 `hmmlearn`（`BSD-3-Clause`）仅在离线/CI 进程中运行，从未随库打包或链接。
 - **本项目许可证**：**`Apache-2.0`**（根目录 `LICENSE` 为 OSI 官方 11,358 字节逐字节原文，SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`，已通过 `.gitattributes` 锁定 LF 行尾，并由 `tools/verify-package.py` 与 `verification/verify_oracle.py` 持续校验）。
 
 ## 8. 仓库信息与验证状态
 
 - **仓库地址**：`https://github.com/leizhengyu2778/moonbit-hmm`
-- **Mooncakes 在线包**：`leizhengyu2778/hmm@0.2.1`（`https://mooncakes.io/docs/leizhengyu2778/hmm`，支持 `moon add leizhengyu2778/hmm@0.2.1`）。
-- **提交与 CI 门禁状态**：`main` 分支采用分阶段清晰提交记录（**18 个有效提交**，零大包 dump、零空提交），已通过 GitHub Actions CI **Run `52561355998`**（`ubuntu-24.04` + `moonc v1.0.0-rc3+59b6157b9`，全 16 步绿灯：`check-moonc-version.py`、`moon fmt --check`、`moon info`、`moon check --target all --deny-warn`、52 项三后端测试含 6 项 `README.mbt.md` 文档测试、三后端 Release 构建、`moon package --list` + 9 项变异拒绝门禁、39 项 CLI 契约、独立外部包 `examples/public_consumer` 三后端实跑、全部 `cmd/*` 实跑及 12 组独立 NumPy/SciPy + 上游 `hmmlearn 0.3.3` 实时交叉验证：`max dLL = 1.705e-13`，`max dEM_LL = 2.274e-12`，Old Faithful `dLL = 0.000e+00`）。
+- **Mooncakes 在线包**：`leizhengyu2778/hmm@0.2.2`（`https://mooncakes.io/docs/leizhengyu2778/hmm`，支持 `moon add leizhengyu2778/hmm@0.2.2`）。
+- **提交与 CI 门禁状态**：`main` 分支采用分阶段清晰提交记录（**19 个有效提交**，零大包 dump、零空提交），已连续通过 GitHub Actions CI **Run `52561355998`** 与 **Run `52668162416`**（`ubuntu-24.04` + `moonc v1.0.0-rc3+59b6157b9`，全 16 步绿灯：`check-moonc-version.py`、`moon fmt --check`、`moon info`、`moon check --target all --deny-warn`、52 项三后端测试含 6 项 `README.mbt.md` 文档测试、三后端 Release 构建、`moon package --list` + 9 项变异拒绝门禁、39 项 CLI 契约、独立外部包 `examples/public_consumer` 三后端实跑、全部 `cmd/*` 实跑及 12 组独立 NumPy/SciPy + 上游 `hmmlearn 0.3.3` 实时交叉验证：`max dLL = 1.705e-13`，`max dEM_LL = 2.274e-12`，Old Faithful `dLL = 0.000e+00`）。

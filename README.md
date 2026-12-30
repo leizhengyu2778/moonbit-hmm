@@ -30,7 +30,7 @@
 Add [`leizhengyu2778/hmm`](https://mooncakes.io/docs/leizhengyu2778/hmm) to your MoonBit project (requires `moonc >= 1.0.0-rc1`, verified on `moonc v1.0.0-rc3+59b6157b9`):
 
 ```bash
-moon add leizhengyu2778/hmm@0.2.1
+moon add leizhengyu2778/hmm@0.2.2
 ```
 
 In your `moon.pkg`:
